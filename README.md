@@ -31,7 +31,7 @@ Then once, inside Claude Code, a one-minute interview so prompts fit how you wor
 
 ## What you see
 
-1. A progress bar under the input box while it works.
+1. A progress bar under the input box while it works: the real step, then a loading-screen gag ("collecting skill points…").
 2. Up to 3 quick questions, only when it can't guess.
 3. The prompt, one line on what it will do, and the assumptions it made.
 4. For Claude Code, one command that opens Claude in the right folder with the prompt: Launch it (a new terminal, nothing to paste), copy it, or drop the prompt in this session's box. With herdr, it opens a tab in the right folder, or sends the prompt straight to a Claude already open on that project. For other AIs, Copy. Or Improve (a deeper round of questions, then a sharper prompt), or Done.

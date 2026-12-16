@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { GAGS } from './register'
 
 test('a progress call draws the bar without asking', async ($, on) => {
   const lines: (string | undefined)[] = []
@@ -11,9 +12,13 @@ test('a progress call draws the bar without asking', async ($, on) => {
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 2, total: 4, label: 'Questions' })
-  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 9, total: 4, label: 'Prêt' })
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 9, total: 4, label: 'Ready' })
 
-  expect(lines).toEqual(['skill-issue ▰▰▱▱ 2/4 · Questions', 'skill-issue ▰▰▰▰ 4/4 · Prêt'])
+  expect(lines.map(l => l?.replace(/ · [^·]+…$/, ''))).toEqual(['skill-issue ▰▰▱▱ 2/4 · Questions', 'skill-issue ▰▰▰▰ 4/4 · Ready'])
+  // each line ends with a gag, a different one per step
+  const gags = lines.map(l => l?.match(/ · ([^·]+)…$/)?.[1])
+  expect(gags.every(g => GAGS.includes(g ?? ''))).toBe(true)
+  expect(gags[0]).not.toBe(gags[1])
 })
 
 test('a fill call puts the prompt in the box', async ($, on) => {
