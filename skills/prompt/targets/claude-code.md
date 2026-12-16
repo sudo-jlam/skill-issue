@@ -9,6 +9,8 @@ Shape: a message typed into a Claude Code session in the project. Claude reads t
 
 Commands that may go before it: `/model`, `/effort low|medium|high|xhigh|max`, `/goal <condition>`, plan mode (Shift+Tab).
 
+Native features (plan mode, subagents, worktrees, /code-review, /run and others): read [../native.md](../native.md) and add those whose trigger fits.
+
 Extras, added when they fit:
 
 - check loop: a pass/fail check exists (tests, build, lint, screenshot). Adds "run X and fix until it passes".

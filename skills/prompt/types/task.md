@@ -10,6 +10,8 @@ A task prompt carries:
 
 Questions worth asking: which project; local only or push.
 
+Long work with many checkable steps that should run unattended: use the loop type ([loop.md](loop.md)) instead.
+
 New project: the prompt has the AI read the closest examples, interview the user, write SPEC.md and stop, ending with the exact message to send next to build from it.
 
 Likely extras: test-driven development, a throwaway prototype, a review of the plan.

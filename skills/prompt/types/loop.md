@@ -1,5 +1,7 @@
 # Loop: multi-step work that runs unattended
 
+Use a loop only when all five hold: a machine check decides done and the agent cannot edit it; the work is many small iterations; the blast radius is bounded (branch, worktree, sandbox); a cap exists (turns, budget, time); a human approves the result (PR, report). Otherwise write a task prompt. The form: waiting on something external, `/loop`; one end condition in the session, `/goal`; laptop closed, `/schedule`; a scripted batch, a `claude -p` loop with `--max-budget-usd`.
+
 The pipeline: plan, fresh context, loop, report. Deliver two things.
 
 1. A plan file, in `~/.claude/plans/<name>.md` unless the profile names another folder. Show it, and write it once the user approves. It holds:
