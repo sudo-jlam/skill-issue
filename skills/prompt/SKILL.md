@@ -85,8 +85,8 @@ Apply the notes, the target file, the type file, the profile, and the level and 
 
 - the goal, and why it matters when the user or the context says so
 - scope: what changes, and what stays exactly as it is
-- limits: accounts, files, time budget, actions that need the user's OK
-- the check that proves it is done, and the evidence to show
+- limits: accounts (the GitHub account the profile maps to this project), files, time budget, actions that need the user's OK
+- a pass/fail check that proves it is done, preferably one the AI runs and shows (command output; for UI, a screenshot or recording of the real app or desktop)
 - the files and data to include, and where to look for the rest
 - the final report the user wants (profile, Reports)
 - the extras from the target file that fit this task, added by default: in the prompt, or as a command to type before it
@@ -97,9 +97,11 @@ The best skill for the job, from the catalog lines read in step 1:
 2. Read its SKILL.md and write the prompt the way that skill works best: its arguments, the input it expects, the decisions it will ask for. A model-invoked skill gets "Use the <skill> skill." in the prompt; a "/command only" skill opens the prompt as its slash command with the rest as arguments.
 3. When the first line's skill is not installed, put its "adds" method into the prompt in your own words, and offer it at delivery (step 4).
 
-Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), or an assumption stated in the prompt. The prompt holds nothing for the user to fill in.
+One prompt, one deliverable: a bigger request becomes its first slice, with the rest named as next steps.
 
-Keep every constraint the user stated. State each rule once, in plain sentence case, with its reason. Thinking depth belongs to the effort or reasoning setting, so the prompt spends its words on the task. For a target other than Claude Code, leave out personal details the task does not need (home paths, account names, addresses, other people's names): the prompt goes to another service.
+Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), or an assumption, listed together in the prompt. The prompt holds nothing for the user to fill in.
+
+Keep every constraint the user stated. State each rule once, in plain sentence case, with its reason. Thinking depth belongs to the effort or reasoning setting, so the prompt spends its words on the task. Leave out folklore: personas for accuracy, tips, ALL CAPS, "think step by step", "loop until done". For a target other than Claude Code, leave out personal details the task does not need (home paths, account names, addresses, other people's names): the prompt goes to another service.
 
 ## 4. Deliver
 
