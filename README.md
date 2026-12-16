@@ -10,7 +10,7 @@ You get up to 3 quick questions, then the prompt, the assumptions it made, and b
 
 ## Install
 
-In a terminal, with Claude Code 2.1.271 or later (`claude --version`). The repo is private for now: you need read access to it.
+In a terminal, with Claude Code 2.1.271 or later (`claude --version`):
 
 ```
 claude plugin marketplace add sudo-jlam/skill-issue
