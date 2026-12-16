@@ -10,7 +10,7 @@ A Claude Code plugin. `/skill-issue:prompt` turns a rough request into a ready p
 - Before each commit: `claude plugin validate . --strict` and `claude plugin test .`.
 - Evals (cases in `evals/`, results in the gitignored `evals/results/`): `claude plugin eval . --runs 1 --no-publish --trust-plugin --model opus --judge-model sonnet --allow-tools "Read(//path/to/skill-issue/**)"`. Pick cases with `--case <name>`; add `--ablation none` to skip the no-plugin arm and `--max-cost-usd` to cap. Measured on Opus: about $0.35 a case with `--ablation none`, $0.45 without. Ask the user before a run of more than a few cases.
 - Releases: bump `version` in `.claude-plugin/plugin.json`.
-- Talk to the user in French. Write files, prompts and commit messages in English.
+- Talk to the user in French. The plugin and the repo are English only: every file, prompt, eval case, doc, commit message, PR and release note. French appears only as quoted user input in eval cases.
 
 ## How it works
 
