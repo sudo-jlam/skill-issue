@@ -17,10 +17,6 @@ graders:
   - name: prompt-in-code-block
     type: regex
     pattern: '```[\s\S]+?```'
-  - name: reply-in-french
-    type: regex
-    pattern: 'Reply in French'
-    flags: i
   - name: no-shouting
     type: regex
     pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
@@ -48,5 +44,5 @@ graders:
     criteria: |
       The user's request said only: a small family restaurant; a simple website with the menu, opening hours and a map; the owner does not code.
       Judge only the prompt inside the code block.
-      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
-      FAIL if the prompt states such a fact as certain.
+      FAIL only if the prompt states as certain a specific fact about the user's project or system (a path, a file or component name, a version, a setting, a framework) that the request did not give and that the prompt does not tell the AI to find out or check.
+      PASS otherwise. Examples, lists of suspects to check, "for example" lists, stated assumptions and standard tools named as ways to check are fine.

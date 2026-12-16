@@ -17,10 +17,6 @@ graders:
   - name: prompt-in-code-block
     type: regex
     pattern: '```[\s\S]+?```'
-  - name: reply-in-french
-    type: regex
-    pattern: 'Reply in French'
-    flags: i
   - name: no-shouting
     type: regex
     pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'

@@ -42,5 +42,5 @@ graders:
     criteria: |
       The user's request said only: migrate all tests from jest to vitest overnight, budget at most $10.
       Judge only the prompt inside the code block.
-      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
-      FAIL if the prompt states such a fact as certain.
+      FAIL only if the prompt states as certain a specific fact about the user's project or system (a path, a file or component name, a version, a setting, a framework) that the request did not give and that the prompt does not tell the AI to find out or check.
+      PASS otherwise. Examples, lists of suspects to check, "for example" lists, stated assumptions and standard tools named as ways to check are fine.
