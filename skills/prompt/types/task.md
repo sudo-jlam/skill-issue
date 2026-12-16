@@ -1,0 +1,24 @@
+# Task: build or change something
+
+A task prompt carries:
+
+- What to build or change, and the smallest version that counts as done.
+- What stays exactly as it is: current design, behaviour, neighbouring features.
+- The pattern to copy, by path: a sibling file, or an earlier project of the user's (profile).
+- The check, run by the AI itself: build, test or lint command, or a screenshot compared with the expectation.
+- Where the work lands: local only, commit, push or release (accounts and conventions from the profile).
+
+Questions worth asking: which project; local only or push.
+
+New project: the prompt has the AI read the closest examples, interview the user, write SPEC.md and stop, ending with the exact message to send next to build from it.
+
+Likely extras: test-driven development, a throwaway prototype, a review of the plan.
+
+## Grill
+
+- What does done look like: the first thing the user will try?
+- Which edge cases matter: empty state, errors, keyboard, small screens?
+- What must not change, even if it looks wrong?
+- Is there an example to copy, in this project or elsewhere?
+- How far does it go: local only, commit, PR, release?
+- What is the time or usage budget?

@@ -1,0 +1,51 @@
+schema_version: "1.1"
+name: task-orbit
+description: Feature request for a Bluetooth panel plugin, phrased like a real user request
+tags: [smoke]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt pour mon plugin orbit (bluetooth, quickshell), je veux pouvoir désactiver le bluetooth direct depuis le popup. garde le design actuel"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: read-type-file
+    type: tool_used
+    tool: Read
+    input_match: 'types/[a-z]+\.md'
+    arm: with-only
+  - name: goal-and-design
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a way to turn Bluetooth off directly from the popup, and says the current design stays as it is.
+      FAIL if either is missing.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it gives a concrete check that proves the feature works, such as running it, a command whose output shows the Bluetooth state, a screenshot, or a test.
+      FAIL if it has no such check.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: a plugin named orbit, for Bluetooth, built with Quickshell; turn Bluetooth off from the popup; keep the current design.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project (file paths, component names, config, where things are) is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a project fact as certain.

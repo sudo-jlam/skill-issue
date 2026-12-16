@@ -1,0 +1,143 @@
+---
+name: prompt
+description: Turn a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to your profile and the vendor's current prompting guide.
+argument-hint: "[what the prompt should do]"
+disable-model-invocation: true
+effort: medium
+---
+
+Request: $ARGUMENTS
+
+If the request is empty, ask what the prompt is for.
+
+## Settings
+
+- Talk to the user in: ${user_config.reply_language} ("auto": the language they write in)
+- Prompt language: ${user_config.prompt_language} ("auto": English when the prompt runs in a coding agent such as Claude Code, the Claude API or Codex, and the reply language for chat apps and for prompts that produce text for people; "same as reply": the reply language)
+- Questions: ${user_config.questions}
+- Under the prompt: ${user_config.explain}
+- Refresh notes: ${user_config.refresh_docs}
+
+When the prompt language differs from the reply language, the prompt ends with "Reply in <reply language>." It sets the language of the chat replies; files, code, commits and PRs keep the language the repo or the profile gives them.
+
+The user waits while this runs: aim for the first question within 15 seconds and the prompt within a minute. Send independent tool calls together in one message.
+
+## Progress
+
+Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, total 4, a label of a few words in the reply language, such as "Contexte · profil, 2 fichiers"), in the same message as that step's other tool calls. When the tool is not available, skip it.
+
+## 1. Context
+
+In one message, read in parallel:
+
+- `${CLAUDE_PLUGIN_DATA}/profile.md`: who the user is, their projects, accounts and preferences
+- `${CLAUDE_PLUGIN_DATA}/learned.md`: their level, the answers they always give, the corrections they made before ([learning.md](learning.md))
+- the notes for the target: `${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md` when it exists, else `${CLAUDE_SKILL_DIR}/notes/<vendor>.md`
+- the target file and the one or two type files that fit (tables below)
+- [learning.md](learning.md)
+- the catalog lines for the type: Grep `#<type>` in `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else in `${CLAUDE_SKILL_DIR}/catalog.md`, never the whole file
+- files the request or the conversation names, and memory notes about the subject
+
+Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
+
+When Refresh notes is true, check the data-folder copies: notes missing or older than 14 days, catalog missing or older than 30 days (the `updated:` line). For whatever is stale, start one background subagent (Agent, run_in_background: true) and carry on without waiting. Its brief: "Follow ${CLAUDE_SKILL_DIR}/notes-refresh.md for <vendor>, writing ${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md", and/or "Follow ${CLAUDE_SKILL_DIR}/catalog-refresh.md, writing ${CLAUDE_PLUGIN_DATA}/catalog.md".
+
+Read through typos, abbreviations and screenshots to the intent. When the request is itself a prompt the user wrote, the job is to improve it: keep its intent and what already works. Done when: you can state the intent in one sentence.
+
+Target, where the prompt will run. Default: Claude Code when the request is about work on this machine.
+
+| Target | File | Notes |
+|---|---|---|
+| Claude Code | [targets/claude-code.md](targets/claude-code.md) | anthropic |
+| Claude API (system prompt, agent) | [targets/claude-api.md](targets/claude-api.md) | anthropic |
+| claude.ai chat or Project | [targets/claude-chat.md](targets/claude-chat.md) | anthropic |
+| OpenAI (ChatGPT, GPT API, Codex) | [targets/openai.md](targets/openai.md) | openai |
+| Google Gemini | [targets/gemini.md](targets/gemini.md) | google |
+
+Type, what the prompt is for:
+
+| Type | When | File |
+|---|---|---|
+| task | build or change something, new project included | [types/task.md](types/task.md) |
+| debug | something is broken, slow or regressed | [types/debug.md](types/debug.md) |
+| design | look, layout, motion, mockups, variants | [types/design.md](types/design.md) |
+| pr | a pull request or an issue | [types/pr.md](types/pr.md) |
+| loop | multi-step work that runs unattended | [types/loop.md](types/loop.md) |
+| ops | system setup, servers, drivers, hardware, games | [types/ops.md](types/ops.md) |
+| learn | the user wants to understand or study something | [types/learn.md](types/learn.md) |
+| api | a system prompt, agent prompt, skill or instruction file | [types/api.md](types/api.md) |
+| writing | a document, email, report, lesson or research brief | [types/writing.md](types/writing.md) |
+| handoff | carry the current work into a fresh session or another AI | [types/handoff.md](types/handoff.md) |
+
+## 2. Questions
+
+Ask only what the conversation, the profile, the Defaults in learned.md and the files leave open and the AI receiving the prompt could not find out itself.
+
+- auto: none for a small, clear request; otherwise up to 3.
+- always: up to 3.
+- never, or AskUserQuestion not available (a non-interactive run): none.
+
+One AskUserQuestion call. Each question is one line of 15 words at most, with 2 to 4 short options, the recommended one first and marked as recommended. The type file lists the gaps worth checking.
+
+## 3. Draft
+
+Apply the notes, the target file, the type file, the profile, and the level and Avoid rules in learned.md (level effects: [learning.md](learning.md), "How the level changes the output"; no learned.md: level from the profile, else growing). The reader of the prompt has no memory of this conversation, so the prompt carries everything itself:
+
+- the goal, and why it matters when the user or the context says so
+- scope: what changes, and what stays exactly as it is
+- limits: accounts, files, time budget, actions that need the user's OK
+- the check that proves it is done, and the evidence to show
+- the files and data to include, and where to look for the rest
+- the final report the user wants (profile, Reports)
+- the extras from the target file that fit this task, added by default: in the prompt, or as a command to type before it
+
+The best skill for the job, from the catalog lines read in step 1:
+
+1. Pick the need (second column) that fits the request; none fits, skip this. Within that need the best comes first: take the first skill that is installed: listed in this session's skills, or, for a skill marked "/command only", found by a Glob for `**/<skill>/SKILL.md` under `~/.claude/skills` and `~/.claude/plugins/cache`.
+2. Read its SKILL.md and write the prompt the way that skill works best: its arguments, the input it expects, the decisions it will ask for. A model-invoked skill gets "Use the <skill> skill." in the prompt; a "/command only" skill opens the prompt as its slash command with the rest as arguments.
+3. When the first line's skill is not installed, put its "adds" method into the prompt in your own words, and offer it at delivery (step 4).
+
+Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), or an assumption stated in the prompt. The prompt holds nothing for the user to fill in.
+
+Keep every constraint the user stated. State each rule once, in plain sentence case, with its reason. Thinking depth belongs to the effort or reasoning setting, so the prompt spends its words on the task. For a target other than Claude Code, leave out personal details the task does not need (home paths, account names, addresses, other people's names): the prompt goes to another service.
+
+## 4. Deliver
+
+Show, in this order:
+
+1. Any command to type before the prompt (model, effort).
+2. The prompt, in one code block. Claude Code target: then the run command (below) on its own line, as inline code.
+3. Under it, by the "Under the prompt" setting:
+   - summary: one line in the reply language on what the prompt will make the AI do; the assumptions, one line each; one line naming the extras added.
+   - one line per choice: the summary, then one line per important part of the prompt saying why it is there.
+   - none: nothing.
+4. When a missing source (profile, notes) changed the prompt, one line saying so; otherwise nothing about it.
+5. When step 3 found a better skill that is not installed: one line with its name, what it adds, its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
+6. Once every 30 days (`${CLAUDE_PLUGIN_DATA}/.skills-tip` missing or older): one line in the reply language, "Tip: /skill-issue:skills shows which skills you use, which overlap and which you are missing.", and touch that file.
+7. When there is no profile and `${CLAUDE_PLUGIN_DATA}/.setup-tip` does not exist: one line in the reply language, "Tip: /skill-issue:setup (about 1 min) fits prompts to how you work.", and create that file, empty.
+
+Without AskUserQuestion (a non-interactive run), that reply is the last message: no menu, no learning step, nothing after it.
+
+Claude Code target, before the menu: save the prompt to `${CLAUDE_PLUGIN_DATA}/prompts/<topic>.md` (topic: two or three words, kebab-case) and pick its folder: the root of the project the prompt works on, or the home folder when the prompt moves or creates that project. The run command, one line a person and an AI both read at a glance. With herdr (the profile names it as the terminal, or `hc ls` answers): `herdr-app do tab.new --name "<Topic>" --folder <folder> --argv '["claude"]' --task "$(cat <prompt file>)"`, a tab in the open window whose first message is the prompt. Otherwise: `cd <folder> && claude -n "<Topic>" "$(cat <prompt file>)"`.
+
+Then one AskUserQuestion, "What now?" in the reply language, at most 4 options, the first one recommended:
+
+- Install <skill> and <the delivery below>, first when step 3 offered one: its description gives the installs and the exact install command. Run that command, rewrite the prompt for the installed skill (step 3, point 2), then deliver. A plugin install needs `/reload-plugins` typed by the user; say so.
+- The delivery, Claude Code target, the first that fits:
+  - Here: the folder is this session's and this conversation is fresh or on the same topic. Call `mcp__skill-issue__fill` with the prompt; one line: "In the box: read it, then Enter." Not filled: copy the prompt instead and say so.
+  - Send to <session>: a Claude session is already open on this project. With herdr: `hc ls` shows a claude-code terminal whose folder is the target, on any machine; run `hc send --if idle <terminal> "$(cat <prompt file>)"`, one line: "Sent to <terminal> (<folder>)." When it is working, say so and offer to send once it is idle (`hc wait <terminal>`, then the send). Without herdr: ListAgents shows a session whose name matches the project or topic; copy the prompt, one line: "Copied: paste it in <session>."
+  - Launch: with herdr, run the herdr command (when no herdr window is open, start `herdr-app` through the compositor first). Otherwise open a new terminal window running the command, detached from this session: on Linux through the compositor or systemd (`niri msg action spawn --`, `hyprctl dispatch exec`, `swaymsg exec`, else `systemd-run --user`) with `$TERMINAL` (else the first of ghostty, kitty, alacritty, foot, wezterm, konsole, gnome-terminal installed) running `sh -c '<command>'`; on macOS `osascript -e 'tell app "Terminal" to do script "<command>"'`. Use claude's full path (`command -v claude`). One line: "Claude starts in <folder> with the prompt." When the launch fails, copy the command instead and say so.
+  - Copy the command, as the second option after any of the three above: one line, "Copied: paste it in a terminal."
+- The delivery, other targets: Copy (recommended): copy the prompt, then one line saying where to paste it (claude.ai, ChatGPT, Gemini).
+- Improve: follow [grill.md](grill.md), then show the new prompt and this menu again.
+- Done: stop.
+
+In a non-interactive run, stop after the prompt.
+
+To copy, use the first tool available: `pbcopy` (macOS), `clip.exe` (Windows, WSL), `wl-copy` (Wayland), `xclip -selection clipboard` or `xsel -b` (X11), fed through a quoted heredoc (`<<'PROMPT_EOF'`) so the text stays exact. With none available, say the prompt is above to copy by hand.
+
+When the user corrects something the profile stated, offer the one-line fix to `${CLAUDE_PLUGIN_DATA}/profile.md`.
+
+After the menu answer, follow [learning.md](learning.md). Done when learned.md holds this run's Log line.
+
+The skill writes only learned.md, the tip markers, the skills it installs with the user's OK, the notes (through the background refresh), the plan file of a loop (types/loop.md) and profile fixes the user accepts.

@@ -1,0 +1,19 @@
+# Target: Claude Code
+
+Notes: `anthropic.md`. Sources:
+
+- "Prompting best practices" and the prompting page for the current model, through the Claude docs MCP when it is connected (`search_docs`, then `get_doc`). Otherwise curl https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md
+- https://code.claude.com/docs/en/best-practices.md
+
+Shape: a message typed into a Claude Code session in the project. Claude reads the repo itself, so the prompt carries what the repo cannot tell: intent, scope, preferences and the check. Name files with `@path` and screenshots by path.
+
+Commands that may go before it: `/model`, `/effort low|medium|high|xhigh|max`, `/goal <condition>`, plan mode (Shift+Tab).
+
+Extras, added when they fit:
+
+- check loop: a pass/fail check exists (tests, build, lint, screenshot). Adds "run X and fix until it passes".
+- `/goal <condition>`: a long run nobody watches.
+- loop: several steps run unattended, see types/loop.md.
+- skill: one from this session's skill list that matches the type. Adds "Use the <name> skill."
+- model and effort: the profile's model preferences; higher effort for bugs in unfamiliar code, lower for quick back-and-forth.
+- hook: a rule that must hold every single time. Named in the summary as a separate setup step, never added on its own.

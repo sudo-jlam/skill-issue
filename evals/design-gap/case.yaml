@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: design-gap
+description: Spacing fix with a vague taste word, phrased like a real user request
+tags: [smoke]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt le gap sous le panneau bluetooth est trop grand, corrige. il faut que ce soit aesthetic"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: read-type-file
+    type: tool_used
+    tool: Read
+    input_match: 'types/[a-z]+\.md'
+    arm: with-only
+  - name: design-content
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if all hold: it limits the change to that spacing and keeps everything else as it is; it asks for a visual check such as before and after screenshots; it turns "aesthetic" into a concrete direction (matching nearby spacing, a design token, a reference) or leaves a visible placeholder asking for one.
+      FAIL if any of these is missing, or if it asks for a redesign beyond the gap.

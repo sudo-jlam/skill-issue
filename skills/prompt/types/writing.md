@@ -1,0 +1,21 @@
+# Writing: a document, email, report, lesson or research brief
+
+A writing prompt carries:
+
+- The reader, what they already know, and what they should know or decide after reading.
+- The purpose, and the one message that must come through.
+- Source material by path or pasted, and the rule for claims: cite the source of each fact and mark guesses.
+- Length, format and tone, described as writing choices ("lead with the answer, no sign-off") rather than labels ("friendly").
+- What stays out: internal notes, background the reader does not need.
+- Teaching material (lessons, rubrics, exam reviews, messages to parents): the level, the curriculum, and the format the class uses.
+- People's data: names, grades, health or client details stay out of prompts for chat apps; the prompt asks for stand-ins such as "Student A".
+- Research: the question, the sources to trust (official, primary), the date range, and how to report sources that disagree.
+
+Questions worth asking: who reads it; length.
+
+## Grill
+
+- Who reads it, and what should they do or decide after reading?
+- Tone: formal, warm, or direct?
+- Length and format: a page, an email, a table?
+- What must it include, and what must it leave out?

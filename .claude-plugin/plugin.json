@@ -1,0 +1,64 @@
+{
+  "name": "skill-issue",
+  "displayName": "Skill Issue",
+  "version": "0.3.2",
+  "description": "Turns a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to how you work and to the best agent skills for the job. Make no mistakes.",
+  "author": {
+    "name": "sudo-jlam"
+  },
+  "repository": "https://github.com/sudo-jlam/skill-issue",
+  "license": "MIT",
+  "keywords": [
+    "prompt",
+    "prompt-engineering",
+    "prompting",
+    "skills"
+  ],
+  "userConfig": {
+    "reply_language": {
+      "type": "string",
+      "title": "Reply language",
+      "description": "Language skill-issue talks to you in, and that the AI answers you in. auto: the language you write in.",
+      "default": "auto"
+    },
+    "prompt_language": {
+      "type": "string",
+      "title": "Prompt language",
+      "description": "auto: English for coding agents (Claude Code, Claude API, Codex), your language for chat apps and for written content.",
+      "options": [
+        "auto",
+        "english",
+        "same as reply"
+      ],
+      "default": "auto"
+    },
+    "questions": {
+      "type": "string",
+      "title": "Questions before writing",
+      "description": "auto: none for a small, clear request, up to 3 short ones otherwise. Improve, at the end, asks a deeper round.",
+      "options": [
+        "auto",
+        "always",
+        "never"
+      ],
+      "default": "auto"
+    },
+    "explain": {
+      "type": "string",
+      "title": "Under the prompt",
+      "description": "What skill-issue writes under the prompt.",
+      "options": [
+        "summary",
+        "one line per choice",
+        "none"
+      ],
+      "default": "summary"
+    },
+    "refresh_docs": {
+      "type": "boolean",
+      "title": "Refresh prompting notes",
+      "description": "Re-read the vendors' prompting guides in the background every 14 days. Off: use the notes shipped with the plugin.",
+      "default": true
+    }
+  }
+}

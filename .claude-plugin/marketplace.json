@@ -1,0 +1,20 @@
+{
+  "name": "skill-issue",
+  "owner": {
+    "name": "sudo-jlam"
+  },
+  "description": "skill-issue: rough request in, lean prompt out. Make no mistakes.",
+  "plugins": [
+    {
+      "name": "skill-issue",
+      "source": "./",
+      "description": "Turns a rough request into a ready-to-paste prompt fitted to how you work, current vendor docs and the best agent skills for the job. Learns as you go.",
+      "category": "productivity",
+      "keywords": [
+        "prompt",
+        "prompt-engineering",
+        "skills"
+      ]
+    }
+  ]
+}
