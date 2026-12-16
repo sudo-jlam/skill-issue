@@ -10,6 +10,8 @@ Type what you want, roughly, in your own words. skill-issue turns it into a clea
 
 Typing `/prompt` is enough: Claude Code completes it to `/skill-issue:prompt`.
 
+Who it helps, and what it adds for each: [docs/use-cases.md](docs/use-cases.md).
+
 ## Install
 
 In a terminal, outside Claude Code, with Claude Code 2.1.271 or later (check with `claude --version`):
