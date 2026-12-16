@@ -47,5 +47,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - First commit of the plugin, at version 0.3.2. This version has no tag.
 
 [Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/sudo-jlam/skill-issue/compare/e3b237e...v0.4.0
-[0.3.2]: https://github.com/sudo-jlam/skill-issue/commit/e3b237e
+[0.4.0]: https://github.com/sudo-jlam/skill-issue/compare/c13b9bf...v0.4.0
+[0.3.2]: https://github.com/sudo-jlam/skill-issue/commit/c13b9bf
