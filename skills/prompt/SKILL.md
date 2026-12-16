@@ -3,6 +3,7 @@ name: prompt
 description: Turn a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to your profile and the vendor's current prompting guide.
 argument-hint: "[what the prompt should do]"
 disable-model-invocation: true
+model: sonnet
 effort: medium
 ---
 
