@@ -1,52 +1,21 @@
 # skill-issue
 
-## GitHub account
+## What it is for
 
-This folder and this plugin use the GitHub account sudo-jlam, and only that one: git identity, gh, remote (`sudo-jlam/skill-issue`, private). No other GitHub account touches this repo. Wrap every GitHub command, including `git push`, which authenticates through gh:
+A Claude Code plugin. `/skill-issue:prompt` turns a rough request into a ready prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, and picks the best skill and native Claude Code feature for it. `/skill-issue:setup` writes the user's profile; `/skill-issue:skills` checks installed skills.
 
-```
-gh auth switch -u sudo-jlam
-# git push, gh pr ..., gh repo ...
-gh auth switch -u <your-default-account>
-```
+## How to use it
 
-## Install and personal data
+- Installed as the local marketplace `skill-issue@skill-issue`, read in place: edits to a SKILL.md and the files it reads are live on the next run; changes to `.claude-plugin/*.json` or `hooks/` need `/reload-plugins`.
+- Before each commit: `claude plugin validate . --strict` and `claude plugin test .`.
+- Evals (cases in `evals/`, results in the gitignored `evals/results/`): `claude plugin eval . --runs 1 --no-publish --trust-plugin --model opus --judge-model sonnet --allow-tools "Read(//path/to/skill-issue/**)"`. Pick cases with `--case <name>`; add `--ablation none` to skip the no-plugin arm and `--max-cost-usd` to cap. Measured on Opus: about $0.35 a case with `--ablation none`, $0.45 without. Ask the user before a run of more than a few cases.
+- Releases: bump `version` in `.claude-plugin/plugin.json`.
+- Talk to the user in French. Write files, prompts and commit messages in English.
 
-Claude Code installs this folder as the local marketplace `skill-issue@skill-issue` and reads it in place. Edits to a SKILL.md and the files it reads are live on the next run; changes to `.claude-plugin/*.json` or `hooks/` need `/reload-plugins`.
+## How it works
 
-The user's personal data lives outside the repo, in `~/.claude/plugins/data/skill-issue-skill-issue/` (profile.md, learned.md, notes cache); skills reach it through `CLAUDE_PLUGIN_DATA`. It holds accounts and LAN details, so it stays out of commits, evals and shipped files. The plugin options live in `pluginConfigs."skill-issue@skill-issue"` of `~/.claude/settings.json`; a reinstall drops them, and `claude plugin configure skill-issue@skill-issue --values-stdin` restores them.
-
-## Checks
-
-Before each commit:
-
-```
-claude plugin validate . --strict
-claude plugin test .
-```
-
-This file stays in `.claude/`: the strict check fails on a CLAUDE.md at the plugin root.
-
-Evals (5 cases in `evals/`, results in the gitignored `evals/results/`):
-
-```
-claude plugin eval . --runs 1 --no-publish --trust-plugin --model opus --judge-model sonnet --allow-tools "Read(//path/to/skill-issue/**)"
-```
-
-One case costs about $0.22 (pick it with `--case <name>`); all five cost about $1.15. Ask the user before a full run.
-
-## Token budget
-
-The skill loads on every `/prompt`, so each change keeps it within budget:
-
-- Vendor notes (`skills/prompt/notes/` and their refreshed copies): under 7 kB for Anthropic, under 4 kB for each other vendor.
-- The catalog is read by Grep on its type tag (`#<type>`), one line per skill, never whole.
-- The Log in learned.md is capped at 10 lines.
-
-## Releases
-
-Bump `version` in `.claude-plugin/plugin.json` for each release.
-
-## Language
-
-Talk to the user in French. Write files, prompts and commit messages in English.
+- GitHub: this repo uses the account sudo-jlam only (git identity, gh, remote `sudo-jlam/skill-issue`, private); no other account touches it. A SessionStart hook in `.claude/settings.local.json` (gitignored) sets `GH_TOKEN` to sudo-jlam's token, so gh and `git push` use sudo-jlam. Do not run `gh auth switch`. Before a push or any gh write, `gh api user --jq .login` must print `sudo-jlam`; otherwise the hook did not run: stop and tell the user.
+- Personal data lives outside the repo in `~/.claude/plugins/data/skill-issue-skill-issue/` (profile.md, learned.md, notes and catalog copies, research), reached through `CLAUDE_PLUGIN_DATA`. It holds accounts and LAN details: never in commits, evals or shipped files. Data-folder copies of the catalog and notes override the shipped ones: update or delete them when the shipped files change.
+- Plugin options live in `pluginConfigs."skill-issue@skill-issue"` of `~/.claude/settings.json`; a reinstall drops them, `claude plugin configure skill-issue@skill-issue --values-stdin` restores them.
+- Token budget, since the skill loads on every `/prompt`: SKILL.md stays lean and new material goes in files read only for their case (types/, targets/, native.md); vendor notes under 7 kB for Anthropic and 4 kB for each other vendor; the catalog is read by Grep on its type tag (`#<type>`), one line per skill, never whole; the Log in learned.md is capped at 10 lines.
+- This file stays in `.claude/`: the strict check fails on a CLAUDE.md at the plugin root.
