@@ -40,7 +40,7 @@ In one message, read in parallel:
 
 Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
 
-When Refresh notes is true, check the data-folder copies: notes missing or older than 14 days, catalog missing or older than 30 days (the `updated:` line). For whatever is stale, start one background subagent (Agent, run_in_background: true) and carry on without waiting. Its brief: "Follow ${CLAUDE_SKILL_DIR}/notes-refresh.md for <vendor>, writing ${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md", and/or "Follow ${CLAUDE_SKILL_DIR}/catalog-refresh.md, writing ${CLAUDE_PLUGIN_DATA}/catalog.md".
+When Refresh notes is true, check the data-folder copies: notes missing or older than 14 days; the catalog read in step 1 (data copy, else the shipped one) older than 30 days by its `updated:` line. For whatever is stale, start one background subagent (Agent, run_in_background: true) and carry on without waiting. Make that call on its own, every value written out in full (paths resolved, no variables or string building), since auto mode refuses anything else; if it is refused, skip the refresh. Its brief: "Follow ${CLAUDE_SKILL_DIR}/notes-refresh.md for <vendor>, writing ${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md", and/or "Follow ${CLAUDE_SKILL_DIR}/catalog-refresh.md, writing ${CLAUDE_PLUGIN_DATA}/catalog.md".
 
 Read through typos, abbreviations and screenshots to the intent. When the request is itself a prompt the user wrote, the job is to improve it: keep its intent and what already works. Done when: you can state the intent in one sentence.
 
