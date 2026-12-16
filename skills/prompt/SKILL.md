@@ -93,7 +93,7 @@ Apply the notes, the target file, the type file, the profile, and the level and 
 - the final report the user wants (profile, Reports)
 - the extras from the target file that fit this task, added by default: in the prompt, or as a command to type before it
 
-The best skill for the job, from the catalog lines read in step 1:
+The best skill for the job, from the catalog lines read in step 1. Never skip this, even when the user is short on time or tokens: a skill that does the job saves more than it costs. A request that mixes types (ship and handoff) gets the best skill for each part:
 
 1. Pick the need (second column) that fits the request; none fits, skip this. Within that need the best comes first: take the first skill that is installed: listed in this session's skills, or, for a skill marked "/command only", found by a Glob for `**/<skill>/SKILL.md` under `~/.claude/skills` and `~/.claude/plugins/cache`.
 2. Read its SKILL.md and write the prompt the way that skill works best: its arguments, the input it expects, the decisions it will ask for. A model-invoked skill gets "Use the <skill> skill." in the prompt; a "/command only" skill opens the prompt as its slash command with the rest as arguments.
