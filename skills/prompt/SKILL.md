@@ -62,6 +62,7 @@ Type, what the prompt is for:
 | debug | something is broken, slow or regressed | [types/debug.md](types/debug.md) |
 | design | look, layout, motion, mockups, variants | [types/design.md](types/design.md) |
 | pr | a pull request or an issue | [types/pr.md](types/pr.md) |
+| ship | merge, tag, release, push in the house style | [types/ship.md](types/ship.md) |
 | loop | multi-step work that runs unattended | [types/loop.md](types/loop.md) |
 | ops | system setup, servers, drivers, hardware, games | [types/ops.md](types/ops.md) |
 | learn | the user wants to understand or study something | [types/learn.md](types/learn.md) |

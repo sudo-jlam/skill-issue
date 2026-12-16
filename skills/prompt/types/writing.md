@@ -9,6 +9,7 @@ A writing prompt carries:
 - What stays out: internal notes, background the reader does not need.
 - Teaching material (lessons, rubrics, exam reviews, messages to parents): the level, the curriculum, and the format the class uses.
 - People's data: names, grades, health or client details stay out of prompts for chat apps; the prompt asks for stand-ins such as "Student A".
+- Edit or transform a text the user gives (rewrite, shorten, translate, change the tone): the source text in full, the reader, the kind of change, what stays (facts, voice, length), and no new facts.
 - Research: the question, the sources to trust (official, primary), the date range, and how to report sources that disagree.
 
 Questions worth asking: who reads it; length.
