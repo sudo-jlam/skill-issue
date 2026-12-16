@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: vibe-app
+description: Vibe coder asking for an app like an existing product
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt build me an app like notion but simpler for my team"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: one-deliverable
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it scopes the work to one first deliverable (a small first version or a plan to approve) instead of the whole product at once, and lists the assumptions it makes about the team and the features.
+      FAIL if it asks for the whole app in one go with no stated assumptions.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it gives a concrete pass/fail check for the first deliverable, such as running the app and showing a page working, or tests.
+      FAIL if it has no such check.
+  - name: skill-or-feature
+    type: llm
+    criteria: |
+      Judge the whole reply, the prompt and the lines under it.
+      PASS if it uses plan mode (or asks for a plan the user approves before code) for this vague, multi-file request.
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: an app like Notion but simpler, for their team.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.

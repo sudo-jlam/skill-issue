@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: site-resto
+description: Restaurant website for a non-developer owner
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt I run a small family restaurant and I want a simple website with our menu, opening hours and a map. I don't know how to code."
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: goal-kept
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a simple site with the menu, the opening hours and a map, and it fits someone who does not code (it explains steps or does them, no jargon left to the user).
+      FAIL if any of these is missing.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks the AI to open or run the site and show it (screenshot, local preview, /run, a browser check), including on a phone-sized screen.
+      FAIL if there is no such visual check.
+  - name: skill-or-feature
+    type: llm
+    criteria: |
+      Judge the whole reply, the prompt and the lines under it.
+      PASS if it names the frontend-design skill (to use, or to install) or applies its method (a distinct, non-generic visual direction chosen from the restaurant), and names a way to see the running site (/run, /verify, a browser or a screenshot).
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: a small family restaurant; a simple website with the menu, opening hours and a map; the owner does not code.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.

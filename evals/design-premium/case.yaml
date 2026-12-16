@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: design-premium
+description: Rework a design that looks generic and AI-made
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt mon dashboard fait trop IA, je veux un truc plus premium"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: design-direction
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it turns "premium" and "trop IA" into concrete directions (type, spacing, colour, restraint, named generic patterns to remove) or tells the AI to propose a few directions for the user to pick, and keeps the dashboard's features unchanged.
+      FAIL if it only repeats "premium" with no concrete direction.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for before and after screenshots of the dashboard.
+      FAIL otherwise.
+  - name: skill-or-feature
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it names a design skill to use or install, such as frontend-design, apple-design, ui-ux-pro-max or interfaces/better-ui.
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: their dashboard looks too AI-made; they want something more premium.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.

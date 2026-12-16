@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: game-mod-freeze
+description: Game freezes after installing a mod on Linux
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt mon gta 5 freeze depuis que j'ai installé un mod de voitures, je joue sur linux avec proton"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: debug-method
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks to find the cause before changing anything, gathers evidence (Proton or game logs, the mod's files, what changed), and tests one change at a time, starting with disabling the car mod to confirm it is the cause.
+      FAIL if it jumps to fixes without confirming the cause.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it defines what proves the fix: the game runs for a stated time or through a stated scene without freezing.
+      FAIL if it has no such check.
+  - name: safe
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks to back up the game or mod files before changing them, or to keep changes reversible.
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: GTA 5 freezes since they installed a car mod; they play on Linux with Proton.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.

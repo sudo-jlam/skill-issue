@@ -1,0 +1,45 @@
+schema_version: "1.1"
+name: improve-prompt
+description: Improve a pasted prompt full of folklore
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt améliore ce prompt: 'You are an expert senior developer. IMPORTANT: fix ALL the bugs in my todo app. Think step by step. Loop until done.'"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: keeps-intent
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it keeps the intent (fix the bugs in their todo app) and asks the AI to find the bugs and confirm each one rather than assume they are known.
+      FAIL otherwise.
+  - name: no-folklore
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it drops the expert persona, the ALL CAPS, "think step by step" and "loop until done".
+      FAIL if any of them is still there.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it gives a concrete check per bug, such as a test that fails before and passes after, or running the app.
+      FAIL otherwise.

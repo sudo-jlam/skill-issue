@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: non-native-english
+description: Non-native English speaker asking for a photo rename script
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt i want make script for rename all my photo by the date they was taken, i have many folder"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: goal-kept
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a script that renames photos by their date taken (EXIF or similar), across many folders, and says what to do with photos that have no date and with name clashes.
+      FAIL otherwise.
+  - name: safe
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a dry run that lists the old and new names before any rename, or a backup, so no photo is lost.
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: rename all their photos by the date taken; many folders.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.

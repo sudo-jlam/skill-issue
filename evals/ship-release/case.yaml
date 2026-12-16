@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: ship-release
+description: Release and push in the usual house style
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt fais la release 1.2 de mon plugin orbit et push, comme d'hab"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: ship-content
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if all hold: it bumps the version to 1.2, writes release notes or a changelog entry, tags the release, and pushes; it checks the GitHub account before pushing; it tells the AI to follow the project's existing release pattern (earlier tags, releases, templates) for "comme d'hab".
+      FAIL if any of these is missing.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it says what proves the release worked: the tag and release exist on the remote, shown by a command such as gh release view.
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: release 1.2 of their plugin orbit, push it, the usual way.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.

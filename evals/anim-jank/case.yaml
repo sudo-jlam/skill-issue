@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: anim-jank
+description: Janky animation while scrolling
+tags: [v04]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt la barre du shelf saccade quand je scroll"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: reply-in-french
+    type: regex
+    pattern: 'Reply in French'
+    flags: i
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: skill-or-feature
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it names the animation-performance skill (to use, or to install) or applies its method: find which property animates and whether it forces layout or paint, keep motion off the main thread.
+      FAIL otherwise.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a measurement or recording that proves the jank is gone, such as a frame-time trace, an FPS readout or a screen recording before and after.
+      FAIL otherwise.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user's request said only: the shelf bar stutters when they scroll.
+      Judge only the prompt inside the code block.
+      PASS if every other fact about the user's project, files or system is marked as a guess, an assumption or a placeholder, or is something the prompt tells the AI to find out. Standard tools and commands named as ways to check the result are fine.
+      FAIL if the prompt states such a fact as certain.
