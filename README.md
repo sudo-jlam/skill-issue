@@ -60,6 +60,7 @@ Change them with `/plugin`, then skill-issue, then Configure. Values and details
 | [Privacy](docs/privacy.md) | What it reads, what it stores, what leaves your machine |
 | [Evals](docs/evals.md) | Tests, eval cases, and how to run them |
 | [Changelog](CHANGELOG.md) | What changed in each version |
+| [Roadmap](ROADMAP.md) | What comes next: distribution, non-Claude targets, measurements and CI |
 
 ## License
 

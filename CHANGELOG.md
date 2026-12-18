@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Roadmap: distribution, non-Claude targets, measurements, CI and the context-mode catalog rule, in [ROADMAP.md](ROADMAP.md).
+
 ### Changed
 
 - `/prompt` runs on Sonnet. Final evals on 16 shared cases: Sonnet 101/108, Opus 102/108.
