@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Roadmap: distribution, non-Claude targets, measurements, CI and the context-mode catalog rule, in [ROADMAP.md](ROADMAP.md).
+- Roadmap: distribution, non-Claude targets, measurements, CI, the context-mode catalog rule and the Cloudflare backend for semantic search, in [ROADMAP.md](ROADMAP.md).
 
 ### Changed
 

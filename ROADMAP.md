@@ -23,6 +23,22 @@ What comes next, in rough order. Items leave this file when they ship and the ch
 - [ ] Cover more request types with shipped type files where a real need has no entry; one file per type, read only for that type.
 - [ ] Done when: every target has at least two eval cases and no Claude-only extra leaks into a non-Claude prompt.
 
+## Backend and semantic search
+
+Target: a small server of our own so users install the plugin and change nothing, and `/prompt` can search every audited skill semantically instead of only the shipped catalog.
+
+- [ ] Architecture: Cloudflare Worker API (`/v1/search`, `/v1/skills/{id}`) with D1 (metadata), Vectorize (embeddings), Workers AI (query embeddings), R2 for a static fallback index, and Cron Triggers for ingestion. GitHub stays the home of code, CI and releases; it cannot serve the HTTP API.
+- [ ] Phase 1, live proxy: relay skills.sh search, detail and audit endpoints through the Worker (or a Vercel function with OIDC) with CDN caching. Validate real usage before building an index.
+- [ ] Phase 2, own index: scheduled ingestion from skills.sh, full sync daily and hourly deltas on trending and new entries.
+  - Store normalized metadata: source, id, slug, name, description, installs, audits, license, install command, links, `updatedAt`.
+  - Keep only skills with Pass on all three audits and above a minimum install count, so the index stays small and the cost near zero.
+  - Compute embeddings only for new or changed entries.
+- [ ] Phase 3, semantic search: hybrid retrieval (vector plus keyword) with duplicate filtering, then a read-only `search` tool in `hooks/register.ts`, cached 24 h in the plugin data folder and called from step 1 of `SKILL.md` only when the shipped catalog does not fit. The install rule does not change: missing skills are offered, never installed without the user's OK.
+- [ ] Phase 4, other registries (for example skillmd.com or Tessl): add them one at a time behind a per-source trust field; never flatten an unaudited source into the same trust level as the three skills.sh audits.
+- [ ] Guardrails: fallback chain is local cache, then our API, then the shipped catalog; no token or key in the plugin; short semantic query only (no prompt text, paths or personal data); per-IP rate limit and request size cap; attribution and links to each source; show `updatedAt`; respect each registry's terms.
+- [ ] Costs: free Cloudflare tiers first (Workers, D1, Vectorize, Workers AI, R2); document the request level where Workers Paid (around $5/month) becomes necessary, and watch for abuse.
+- [ ] Done when: a fresh install with zero configuration gets semantic results, a backend outage leaves `/prompt` identical to today, and measurements show p95 latency under 500 ms and free-tier usage.
+
 ## Measurements
 
 - [ ] Measure what `/prompt` actually costs: tokens in and out, wall time to the first question and to the prompt, and USD per run, for Claude Code and chat targets.
