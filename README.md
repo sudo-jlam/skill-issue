@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".claude-plugin/icon.png" alt="skill-issue icon" width="128" height="128">
+</p>
+
 # skill-issue
 
 **Make no mistakes.** A Claude Code plugin that turns a rough request into a clear, ready prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini.

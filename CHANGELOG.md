@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Plugin icon in `.claude-plugin/icon.png`, shown at the top of the README. Its VectorCraft source is ignored by git.
 - Roadmap: distribution, non-Claude targets, measurements, CI, the context-mode catalog rule and the Cloudflare backend for semantic search, in [ROADMAP.md](ROADMAP.md).
 
 ### Changed
