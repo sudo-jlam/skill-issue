@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".claude-plugin/icon.png" alt="skill-issue icon" width="128" height="128">
+  <img src="assets/banner.png" alt="skill-issue banner" width="100%">
 </p>
 
 # skill-issue
