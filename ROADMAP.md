@@ -16,11 +16,11 @@ Why first: every later change, including those made by another AI, gets checked 
 
 Why second: nobody knows yet what `/prompt` costs or whether it meets the goals stated in `SKILL.md`. Big choices below wait for these numbers.
 
-- [ ] Measure what `/prompt` costs: tokens in and out, wall time to the first question and to the prompt, and USD per run, for Claude Code and chat targets. The goals are a first question under 15 seconds and a prompt under 1 minute.
+- [x] Measure what `/prompt` costs: tokens in and out, wall time to the first question and to the prompt, and USD per run, for Claude Code and chat targets. The goals are a first question under 15 seconds and a prompt under 1 minute.
   - Record the numbers in `docs/evals.md` next to the eval scores, with the model and date.
-- [ ] Run and publish a full eval pass on all 20 cases. List the 16 cases of the Sonnet vs Opus comparison in `docs/evals.md`.
-- [ ] Check context use: `SKILL.md` plus the files read for a run stay under the token budget in `.claude/CLAUDE.md`.
-- [ ] Done when: a fresh clone can reproduce the numbers with one documented command.
+- [x] Run and publish a full eval pass on all 20 cases. The 16 cases of the old Sonnet vs Opus comparison were not recorded; a new comparison on all 20 cases replaces it in `docs/evals.md`.
+- [x] Check context use: `SKILL.md` plus the files read for a run stay under the token budget in `.claude/CLAUDE.md`.
+- [x] Done when: a fresh clone can reproduce the numbers with one documented command (`scripts/eval-numbers.sh`).
 
 ## 3. Beyond Claude
 
@@ -34,4 +34,4 @@ Why third: the README promises ChatGPT, Codex and Gemini, and only one eval case
 ## Later
 
 - [ ] Backend for semantic skill search (Cloudflare Worker, D1, Vectorize, free tiers first; phases and guardrails kept in the git history of this file). Nothing starts until usage is measured, `docs/privacy.md` has a plan for a network call, and the plugin directory's rules for network code in hook modules are known.
-- [ ] Run the evals in CI on a schedule or before release, with a cost cap and a tolerance, since the judge is not deterministic and a case costs about $0.35.
+- [ ] Run the evals in CI on a schedule or before release, with a cost cap and a tolerance, since the judge is not deterministic and a case costs about $0.15.

@@ -8,7 +8,7 @@ A Claude Code plugin. `/skill-issue:prompt` turns a rough request into a ready p
 
 - Installed as the local marketplace `skill-issue@skill-issue`, read in place: edits to a SKILL.md and the files it reads are live on the next run; changes to `.claude-plugin/*.json` or `hooks/` need `/reload-plugins`.
 - Before each commit: `claude plugin validate . --strict` and `claude plugin test .`.
-- Evals (cases in `evals/`, results in the gitignored `evals/results/`): `claude plugin eval . --runs 1 --no-publish --trust-plugin --model opus --judge-model sonnet --allow-tools "Read(//path/to/skill-issue/**)"`. Pick cases with `--case <name>`; add `--ablation none` to skip the no-plugin arm and `--max-cost-usd` to cap. Measured on Opus: about $0.35 a case with `--ablation none`, $0.45 without. Ask the user before a run of more than a few cases.
+- Evals (cases in `evals/`, results in the gitignored `evals/results/`): `scripts/eval-numbers.sh -j 4` runs every case once with `--ablation none` and prints score, time, tokens and USD per case (`docs/evals.md`). Pick cases with `--case <glob>` (given twice, only the last counts); the script caps the spend at $5 unless `--max-cost-usd` says otherwise. `/prompt` runs on Sonnet through its frontmatter, whatever `--model` says: about $0.15 a case with the judge, $3 a pass of 20. Ask the user before a run of more than a few cases.
 - Releases: bump `version` in `.claude-plugin/plugin.json`.
 - Talk to the user in French. The plugin and the repo are English only: every file, prompt, eval case, doc, commit message, PR and release note. French appears only as quoted user input in eval cases.
 
