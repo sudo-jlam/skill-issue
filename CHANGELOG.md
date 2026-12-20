@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Launch with herdr opens the new tab in the space of the session that ran `/prompt`, right after its tab, and shows it. It used the space shown in the window, which could be another project's. Outside herdr (`HC_TERMINAL_ID` unset or not in `herdr-app ls`) it opens a new terminal window instead. The steps are in `skills/prompt/herdr.md`, read only for that case.
+- Launch with herdr opens the new tab in the space of the session that ran `/prompt`, right after its tab, and shows it. It used the space shown in the window, which could be another project's. A session outside herdr (`HC_TERMINAL_ID` unset or not in `herdr-app ls`) gets the plain `claude` command in a new terminal window, even when herdr runs.
 - Send with herdr matches a terminal by its working folder only, never by space name, and never picks the session that ran `/prompt`.
 
 ## [0.5.0] - 2026-12-20
