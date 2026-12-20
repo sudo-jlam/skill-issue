@@ -36,7 +36,7 @@ In one message, read in parallel:
 - the target file and the one or two type files that fit (tables below)
 - [learning.md](learning.md)
 - the catalog lines for the type: Grep `#<type>` in `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else in `${CLAUDE_SKILL_DIR}/catalog.md`, never the whole file
-- unless Skill search is false: `mcp__skill-issue__search` with the need in 3 to 6 English words, never the request text, paths or names
+- unless Skill search is false: `mcp__skill-issue__search` with the need in 3 to 6 English words, named the way a skill author would ("fix layout shift", not "my page jumps around"), since the search matches skill descriptions; never the request text, paths or names
 - files the request or the conversation names, and memory notes about the subject
 
 Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
