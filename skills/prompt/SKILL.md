@@ -38,6 +38,7 @@ In one message, read in parallel:
 - the catalog lines for the type: Grep `#<type>` in `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else in `${CLAUDE_SKILL_DIR}/catalog.md`, never the whole file
 - unless Skill search is false: `mcp__skill-issue__search` with the need in 3 to 6 English words, named the way a skill author would ("fix layout shift", not "my page jumps around"), since the search matches skill descriptions; never the request text, paths or names
 - files the request or the conversation names, and memory notes about the subject
+- the plugin version (Grep `"version"` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`), and the state files `${CLAUDE_PLUGIN_DATA}/.version`, `${CLAUDE_PLUGIN_DATA}/.setup-tip` and `${CLAUDE_PLUGIN_DATA}/session-tools.md` (a missing file is a state too: steps 4.7 and 4.8 act on it)
 
 Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
 
@@ -119,7 +120,8 @@ Show, in this order:
 4. When a missing source (profile, notes) changed the prompt, one line saying so; otherwise nothing about it.
 5. When step 3 found a better skill that is not installed, even when the user asked for a short reply: one line with its name, what it adds, its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
 6. Once every 30 days (`${CLAUDE_PLUGIN_DATA}/.skills-tip` missing or older): one line in the reply language, "Tip: /skill-issue:skills shows which skills you use, which overlap and which you are missing.", and touch that file.
-7. When there is no profile and `${CLAUDE_PLUGIN_DATA}/.setup-tip` does not exist: one line in the reply language, "Tip: /skill-issue:setup (about 1 min) fits prompts to how you work.", and create that file, empty.
+7. First run, when there is no profile and `${CLAUDE_PLUGIN_DATA}/.setup-tip` does not exist: the setup offer, made once, after the prompt. In an interactive run it is the second question of the "What now?" call below; in a non-interactive run, one line in the reply language, "Tip: /skill-issue:setup (about 2 min) fits prompts to how you work." Then create that file, empty.
+8. When `.version` exists and differs from the plugin version, or session-tools.md lists a tool installed 7 or more days ago with no `tipped:` date, follow [news.md](news.md). When `.version` is missing, write the plugin version to it.
 
 Without AskUserQuestion (a non-interactive run), that reply is the last message: no menu, no learning step, nothing after it.
 
@@ -137,6 +139,8 @@ Then one AskUserQuestion, "What now?" in the reply language, at most 4 options, 
 - Improve: follow [grill.md](grill.md), then show the new prompt and this menu again.
 - Done: stop.
 
+With the setup offer (step 4, item 7), the same call asks a second question, "Set up skill-issue so prompts fit how you work? About 2 minutes.", with "After this (recommended)" and "Not now". On "After this", once the delivery is done: call `mcp__skill-issue__fill` with `/skill-issue:setup` and say "In the box: Enter starts the setup." When the delivery was Here, or the fill fails, say "Type /skill-issue:setup when you have 2 minutes." instead.
+
 In a non-interactive run, stop after the prompt.
 
 To copy, use the first tool available: `pbcopy` (macOS), `clip.exe` (Windows, WSL), `wl-copy` (Wayland), `xclip -selection clipboard` or `xsel -b` (X11), fed through a quoted heredoc (`<<'PROMPT_EOF'`) so the text stays exact. With none available, say the prompt is above to copy by hand.
@@ -145,4 +149,4 @@ When the user corrects something the profile stated, offer the one-line fix to `
 
 After the menu answer, follow [learning.md](learning.md). Done when learned.md holds this run's Log line.
 
-The skill writes only learned.md, the tip markers, the skills it installs with the user's OK, the notes (through the background refresh), the plan file of a loop (types/loop.md) and profile fixes the user accepts.
+The skill writes only learned.md, the tip markers, `.version` and the stale data copies news.md deletes, the skills it installs with the user's OK, the notes (through the background refresh), the plan file of a loop (types/loop.md) and profile fixes the user accepts.
