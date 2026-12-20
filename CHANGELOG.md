@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-20
+
 ### Fixed
 
 - Launch with herdr opens the new tab in the space of the session that ran `/prompt`, right after its tab, and shows it. It used the space shown in the window, which could be another project's. A session outside herdr (`HC_TERMINAL_ID` unset or not in `herdr-app ls`) gets the plain `claude` command in a new terminal window, even when herdr runs.
@@ -66,7 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - First commit of the plugin, at version 0.3.2. This version has no tag.
 
-[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/sudo-jlam/skill-issue/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sudo-jlam/skill-issue/compare/c13b9bf...v0.4.0
 [0.3.2]: https://github.com/sudo-jlam/skill-issue/commit/c13b9bf
