@@ -2,7 +2,7 @@
 
 ## What it is for
 
-A Claude Code plugin. `/skill-issue:prompt` turns a rough request into a ready prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, and picks the best skill and native Claude Code feature for it. `/skill-issue:setup` writes the user's profile; `/skill-issue:skills` checks installed skills.
+A Claude Code plugin. `/skill-issue:prompt` turns a rough request into a ready prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, and picks the best skill and native Claude Code feature for it. The goal is the best tool at the right moment, each one completing the others, never a pile of tools that overlap or override each other. `/skill-issue:setup` writes the user's profile; `/skill-issue:skills` checks installed skills.
 
 ## How to use it
 
