@@ -9,10 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Plugin icon in `.claude-plugin/icon.png` and repository banner in `assets/banner.png`, shown at the top of the README. Their VectorCraft sources are ignored by git.
-- Roadmap: distribution, non-Claude targets, measurements, CI, the context-mode catalog rule and the Cloudflare backend for semantic search, in [ROADMAP.md](ROADMAP.md).
+- Roadmap in [ROADMAP.md](ROADMAP.md), ordered by priority: CI, measurements, non-Claude targets, then the backend for semantic search as a later item. It states that today this is a Claude Code plugin and the goal is every other target and tool.
 
 ### Changed
 
+- `.claude/CLAUDE.md` is tracked again, so a fresh clone carries the repo rules.
 - `/prompt` runs on Sonnet. Final evals on 16 shared cases: Sonnet 101/108, Opus 102/108.
 - `/prompt` never skips the skill pick.
 - Handoff requests run the installed handoff skill last.

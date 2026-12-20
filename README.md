@@ -4,6 +4,8 @@
 
 # skill-issue
 
+> **Today** skill-issue is a Claude Code plugin: it writes prompts for Claude Code, the Claude API, claude.ai, ChatGPT, Codex and Gemini, but it runs inside Claude Code. **The goal** is to support every other tool and target later, with the plugin staying the full experience. See the [roadmap](ROADMAP.md).
+
 **Make no mistakes.** A Claude Code plugin that turns a rough request into a clear, ready prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini.
 
 ```
@@ -64,7 +66,7 @@ Change them with `/plugin`, then skill-issue, then Configure. Values and details
 | [Privacy](docs/privacy.md) | What it reads, what it stores, what leaves your machine |
 | [Evals](docs/evals.md) | Tests, eval cases, and how to run them |
 | [Changelog](CHANGELOG.md) | What changed in each version |
-| [Roadmap](ROADMAP.md) | What comes next: distribution, non-Claude targets, measurements and CI |
+| [Roadmap](ROADMAP.md) | What comes next: CI, measurements and non-Claude targets |
 
 ## License
 
