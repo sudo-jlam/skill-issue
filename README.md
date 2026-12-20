@@ -16,7 +16,7 @@ You get up to 3 quick questions, then the prompt, the assumptions it made, and b
 
 ## Install
 
-In a terminal, with Claude Code 2.1.271 or later (`claude --version`):
+In a terminal, with Claude Code 2.1.328 or later (`claude --version`):
 
 ```
 claude plugin marketplace add sudo-jlam/skill-issue
@@ -33,7 +33,7 @@ claude plugin install skill-issue@skill-issue
 
 - **Asks only what it can't guess**: none for a small, clear request, up to 3 short questions otherwise.
 - **Follows each vendor's own guide**: prompting notes from Anthropic, OpenAI and Google, re-read from their public guides every 14 days.
-- **Picks the best skill for the job**: a catalog built from the [skills.sh](https://skills.sh) leaderboard and its security audits. Nothing is installed without your OK.
+- **Picks the best tools for the job, not the most**: a catalog built from the [skills.sh](https://skills.sh) leaderboard and its security audits, plus a live search of skills.sh for needs the catalog misses. Tools are picked to complete each other, never two that do the same job. Nothing is installed without your OK.
 - **Learns as you go**: answer the same way 3 times and it stops asking; correct the same thing twice and it stops doing it.
 
 ## Commands
@@ -55,6 +55,7 @@ Change them with `/plugin`, then skill-issue, then Configure. Values and details
 | Questions before writing | auto |
 | Under the prompt | summary |
 | Refresh prompting notes | on |
+| Search skills.sh | on: sends only the need in a few words ([privacy](docs/privacy.md)) |
 
 ## Docs
 
@@ -66,7 +67,7 @@ Change them with `/plugin`, then skill-issue, then Configure. Values and details
 | [Privacy](docs/privacy.md) | What it reads, what it stores, what leaves your machine |
 | [Evals](docs/evals.md) | Tests, eval cases, and how to run them |
 | [Changelog](CHANGELOG.md) | What changed in each version |
-| [Roadmap](ROADMAP.md) | What comes next: CI, measurements and non-Claude targets |
+| [Roadmap](ROADMAP.md) | What comes next: session tools, then non-Claude targets |
 
 ## License
 
