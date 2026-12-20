@@ -23,6 +23,34 @@ scripts/eval-numbers.sh -j 4
 
 A case costs about $0.15 with the judge, so a pass of 20 cases costs about $3. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
 
+## Session tools, 2026-12-20
+
+A session tool is a plugin whose hooks or MCP server act in every session (the `#session` lines of the catalog). `scripts/session-tool-gain.sh` runs the same task twice in a fresh folder, without and with the tool, isolated from your installed plugins (`--setting-sources project`, the tool loaded with `--plugin-dir` for that run only), and prints input tokens, output tokens, USD, reply size and code lines per arm:
+
+```
+RUNS=3 scripts/session-tool-gain.sh ~/.claude/plugins/cache/caveman/caveman/5.1.0 reply
+```
+
+Tasks live in `scripts/gain-tasks/`: `reply` (an explanation, for reply length), `code` (a small function, for code size), `big-output` (a generated 3,000-line log, for context use). Each run is capped at $0.50. Claude Code 2.1.353, Sonnet 5.5, medians of 3 runs unless noted. Input counts cache reads and writes.
+
+| Tool | Version | Task | Without | With | Change |
+|---|---|---|---|---|---|
+| caveman | 5.1.0 | reply: output tokens | 1,190 | 1,039 | -13% |
+| caveman | 5.1.0 | reply: input tokens, one turn | 19,077 | 21,015 | +1,938 a request |
+| caveman | 5.1.0 | reply: USD | 0.042 | 0.048 | +14% |
+| ponytail | 5.3.3 | code: code lines | 31 | 12 | -61% |
+| ponytail | 5.3.3 | code: output tokens | 710 | 890 | +25% |
+| ponytail | 5.3.3 | code: turns | 1 | 2 to 4 | more turns |
+| ponytail | 5.3.3 | code: USD | 0.037 | 0.056 | +51% |
+| ponytail | 5.3.3 | reply, 1 run: output tokens | 1,080 | 660 | -39% |
+| ponytail | 5.3.3 | reply, 1 run: input tokens, one turn | 19,079 | 22,463 | +3,384 a request |
+| context-mode | 2.2.21 | big-output | | | not measured |
+
+- caveman shortens replies, but on a one-turn task the text it adds to every request costs more than it saves. In a long session that text is read from the cache at a tenth of the price while every reply stays shorter, so it pays off when replies are long and many.
+- ponytail writes much less code, at the price of extra turns on a small task. The cost figure is for a one-function task; on real changes the saving in code to review is the point, and it is not measured here.
+- context-mode needs Node 24.15 or later; the test machine has Node 22, so its hooks did not start, and two runs of the log task were within noise (116k and 140k input tokens without, 118k and 94k with). Its own benchmarks are not repeated here.
+- These are single tasks on one machine and one model; gains differ by user, which is why setup offers a tool only on a matching signal and `/skill-issue:skills` checks it after 7 days.
+
 ## Results, 2026-12-20
 
 Claude Code 2.1.353, one run per case, `--ablation none`, judge Sonnet.
