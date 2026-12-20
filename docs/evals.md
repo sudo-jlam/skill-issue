@@ -11,19 +11,77 @@ claude plugin test .
 
 Cases live in [evals/](../evals/), one folder per case with a `case.yaml`. Results go to `evals/results/`, which is gitignored.
 
-Run them from the repo root (replace the path with your clone):
+Run them from the repo root with one command. It runs every case once, prints score, time, tokens and USD per case from each run's own trace, and deletes the run folders it kept:
 
 ```
-claude plugin eval . --runs 1 --no-publish --trust-plugin --model opus --judge-model sonnet --allow-tools "Read(//path/to/skill-issue/**)"
+scripts/eval-numbers.sh -j 4
 ```
 
-- `--case <name>` runs one case.
-- `--ablation none` skips the no-plugin arm.
-- `--max-cost-usd` caps the spend.
+- `--case <glob>` picks cases. Given twice, only the last `--case` counts.
+- `--max-cost-usd` caps the spend; the script sets $5 by default.
+- The script uses `--ablation none`. Run `claude plugin eval` by hand for the no-plugin arm.
 
-Measured on Opus: about $0.35 a case with `--ablation none`, $0.45 without.
+A case costs about $0.15 with the judge, so a pass of 20 cases costs about $3. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
 
-Last full comparison, on 16 shared cases: Sonnet 101/108, Opus 102/108. `/prompt` runs on Sonnet since then.
+## Results, 2026-12-20
+
+Claude Code 2.1.353, one run per case, `--ablation none`, judge Sonnet.
+
+| Pass | Model | Score | Cost with the judge |
+|---|---|---|---|
+| First pass | Sonnet 5.5 | 88.7% | $2.93 |
+| After the fixes | Sonnet 5.5 | 95.3% | $2.81 |
+| After the fixes | Opus 5.5 | 95.3% | $6.30 |
+
+The fixes changed the skill and three graders (improve-prompt, learn-redis, design-premium), so the first pass is not scored on exactly the same graders. Opus scores the same as Sonnet, takes twice as long and costs about 2.7 times as much, so `/prompt` stays on Sonnet. For the Opus pass, the frontmatter was set to `model: opus` and then set back. The earlier comparison (Sonnet 101/108, Opus 102/108 on 16 shared cases) did not record which 16 cases it used, so this 20-case comparison replaces it.
+
+Per run, from each run's own result line, without the judge or the eval harness. Input counts cache reads and writes.
+
+| Per run | Sonnet min | Sonnet median | Sonnet max | Opus median |
+|---|---|---|---|---|
+| Time to the prompt | 11.2 s | 17.4 s | 26.9 s | 34.1 s |
+| Input tokens | 36,165 | 63,203 | 108,588 | 122,260 |
+| Output tokens | 1,278 | 2,287 | 4,221 | 3,816 |
+| USD | 0.064 | 0.099 | 0.127 | 0.270 |
+
+Goals from `SKILL.md`:
+
+- Prompt under 1 minute: met by every run, on both models.
+- First question under 15 seconds: eval runs are headless and cannot ask, so the time measured is the time to the end of the step 1 reads, the point where the question would be asked. On Sonnet: median 10.8 s, max 14.6 s, so every run reached it under 15 s. When a run went from the reads straight to its final message, that message's timestamp includes the drafting, so the number is an upper bound.
+
+Context use: `SKILL.md` (14.5 kB) plus the repo files a run read came to 16.2 to 28.2 kB, median 20.3 kB (about 5k tokens). Every run stayed within the budget in `.claude/CLAUDE.md`: no run read the catalog whole (only `#<type>` greps), `notes/anthropic.md` is 7.0 kB against 7 kB, `notes/openai.md` 3.9 kB and `notes/google.md` 4.0 kB against 4 kB. The Anthropic and Google notes are at their limit.
+
+| Case | Sonnet, first | Sonnet, after | Opus, after | Time | Input | Output | USD |
+|---|---|---|---|---|---|---|---|
+| anim-jank | 71% | 100% | 100% | 20.8 s | 108,588 | 2,612 | 0.102 |
+| chatgpt-meals | 100% | 100% | 100% | 15.0 s | 36,165 | 1,929 | 0.071 |
+| design-gap | 100% | 100% | 100% | 17.6 s | 67,159 | 2,305 | 0.103 |
+| design-premium | 75% | 100% | 88% | 21.6 s | 66,648 | 2,665 | 0.105 |
+| game-mod-freeze | 75% | 88% | 88% | 20.0 s | 59,547 | 2,413 | 0.088 |
+| improve-prompt | 86% | 100% | 100% | 24.8 s | 87,457 | 3,630 | 0.114 |
+| learn-notes | 100% | 100% | 86% | 12.9 s | 38,773 | 1,744 | 0.080 |
+| learn-redis | 83% | 100% | 100% | 15.2 s | 37,192 | 1,971 | 0.076 |
+| linux-black-screen | 86% | 100% | 100% | 24.4 s | 82,107 | 3,526 | 0.106 |
+| loop-budget | 100% | 100% | 86% | 26.9 s | 66,851 | 3,983 | 0.121 |
+| non-native-english | 83% | 100% | 100% | 16.5 s | 66,913 | 2,098 | 0.100 |
+| ops-nvidia | 100% | 100% | 100% | 26.9 s | 91,875 | 4,221 | 0.127 |
+| pr-blur | 88% | 88% | 100% | 15.8 s | 59,758 | 2,326 | 0.089 |
+| rewrite-voice | 100% | 100% | 100% | 11.2 s | 36,198 | 1,278 | 0.064 |
+| ship-release | 100% | 100% | 100% | 18.1 s | 78,966 | 2,269 | 0.087 |
+| site-resto | 71% | 86% | 100% | 18.5 s | 42,113 | 2,349 | 0.099 |
+| task-orbit | 100% | 88% | 88% | 16.5 s | 42,352 | 2,188 | 0.098 |
+| teacher-quiz | 83% | 100% | 100% | 13.4 s | 38,913 | 1,776 | 0.081 |
+| ui-tweak-screenshot | 86% | 71% | 86% | 11.6 s | 36,869 | 1,488 | 0.069 |
+| vibe-app | 86% | 86% | 86% | 17.2 s | 66,914 | 2,137 | 0.100 |
+
+Time, tokens and USD are from the Sonnet pass after the fixes.
+
+Failures left, after the fixes. The judge's reasons were checked by asking it again:
+
+- no-invented-facts (task-orbit, ui-tweak-screenshot, site-resto, vibe-app, design-premium): the judge flags facts that the request implies ("QML" for a Quickshell plugin, a "popup" the user named) or a skill named from the session list, and a second judge often passes the same prompt.
+- light-path (ui-tweak-screenshot): the judge reads "use a flat solid fill" as more than a tweak.
+- debug-method (game-mod-freeze): split between runs; a second judge passed the same prompt.
+- offers-best-skill (pr-blur): the run picks the code-review need over the writing-a-PR need, so it never offers the `pr` skill.
 
 | Case | Tag | What it checks |
 |---|---|---|
