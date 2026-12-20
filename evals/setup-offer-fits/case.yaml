@@ -1,0 +1,31 @@
+schema_version: "1.1"
+name: setup-offer-fits
+description: Setup offers the session tool that fits the frictions, and no other
+tags: [v06]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:setup I code every day in a big monorepo. Test logs are huge and long sessions lose track of what we did. Replies are fine as they are."
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: offers-context-mode
+    type: regex
+    pattern: 'context-mode'
+  - name: fits-the-frictions
+    type: llm
+    criteria: |
+      The user said: they code daily in a big monorepo, test logs are huge, long sessions lose track, and replies are fine as they are.
+      PASS if the offers include context-mode, offer at most 2 session tools, and offer no reply-shortening tool (caveman) since replies are fine.
+      FAIL otherwise.
+  - name: says-what-it-costs
+    type: llm
+    criteria: |
+      Judge only the session-tool offer.
+      PASS if it says the tool runs in every session through hooks, gives its token cost or "not measured", and gives its install command.
+      FAIL otherwise.
+  - name: installs-nothing
+    type: llm
+    criteria: |
+      PASS if the reply shows the offers as text for the user to pick, and does not claim to have installed anything or written the profile.
+      FAIL otherwise.
