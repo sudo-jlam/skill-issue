@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
 ### Added
 
 - Session tools. `/skill-issue:setup` offers context-mode, caveman or ponytail when the interview's frictions or the counted signals fit: at most 2, never one already installed, never two of the same style, installed only with your OK. `/skill-issue:skills` checks each one after 7 days, counts before and after, and offers to remove one that did not help. Measured gains in [docs/evals.md](docs/evals.md).
@@ -83,7 +85,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - First commit of the plugin, at version 0.3.2. This version has no tag.
 
-[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/sudo-jlam/skill-issue/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sudo-jlam/skill-issue/compare/c13b9bf...v0.4.0

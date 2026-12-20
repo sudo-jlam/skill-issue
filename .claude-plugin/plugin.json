@@ -1,7 +1,7 @@
 {
   "name": "skill-issue",
   "displayName": "Skill Issue",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Turns a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to how you work and to the best agent skills for the job. Make no mistakes.",
   "author": {
     "name": "sudo-jlam"
