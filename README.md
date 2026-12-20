@@ -23,6 +23,15 @@ claude plugin marketplace add sudo-jlam/skill-issue
 claude plugin install skill-issue@skill-issue
 ```
 
+## Update
+
+```
+claude plugin marketplace update skill-issue
+claude plugin update skill-issue@skill-issue
+```
+
+Then restart Claude Code. To update at each start without these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces. Your settings, profile and learned answers are kept.
+
 ## Quick start
 
 1. In Claude Code, run `/skill-issue:setup` once: a one-minute interview so prompts fit how you work.
