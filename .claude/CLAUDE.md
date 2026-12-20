@@ -10,6 +10,7 @@ A Claude Code plugin. `/skill-issue:prompt` turns a rough request into a ready p
 - Before each commit: `claude plugin validate . --strict` and `claude plugin test .`.
 - Evals (cases in `evals/`, results in the gitignored `evals/results/`): `scripts/eval-numbers.sh -j 4` runs every case once with `--ablation none` and prints score, time, tokens and USD per case (`docs/evals.md`). Pick cases with `--case <glob>` (given twice, only the last counts); the script caps the spend at $5 unless `--max-cost-usd` says otherwise. `/prompt` runs on Sonnet through its frontmatter, whatever `--model` says: about $0.15 a case with the judge, $3 a pass of 20. Ask the user before a run of more than a few cases.
 - Releases: bump `version` in `.claude-plugin/plugin.json`.
+- Backend: `backend/api/search.ts` is the Vercel project `skill-issue-search` (account sudo-jlam), serving https://skill-issue-search.vercel.app/api/search. Deploy with `cd backend && npx vercel@latest deploy --prod`; skills.sh accepts the OIDC token Vercel gives the function, so there is no key. `backend/.env.local` holds a pulled OIDC token: never commit it. Eval runs block the network, so the `search` tool answers "unavailable" there; check it with a `claude -p` run.
 - Talk to the user in French. The plugin and the repo are English only: every file, prompt, eval case, doc, commit message, PR and release note. French appears only as quoted user input in eval cases.
 
 ## How it works

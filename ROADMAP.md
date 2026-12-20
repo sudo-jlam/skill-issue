@@ -22,9 +22,9 @@ Why second: nobody knows yet what `/prompt` costs or whether it meets the goals 
 - [x] Check context use: `SKILL.md` plus the files read for a run stay under the token budget in `.claude/CLAUDE.md`.
 - [x] Done when: a fresh clone can reproduce the numbers with one documented command (`scripts/eval-numbers.sh`).
 
-## 3. Beyond Claude
+## 3. Beyond Claude (on hold)
 
-Why third: the README promises ChatGPT, Codex and Gemini, and only one eval case covers another target (`chatgpt-meals`). Prove it before promising more.
+On hold until skill-issue has more users. Why it matters: the README promises ChatGPT, Codex and Gemini, and only one eval case covers another target (`chatgpt-meals`). Prove it before promising more.
 
 - [ ] Add eval cases for each target: a prompt meant for ChatGPT or Gemini must not carry Claude Code extras (herdr, worktrees, `/goal`, plan mode). Add a check that the right target and type file are picked and the wrong ones left out.
 - [ ] Deepen the non-Claude targets (OpenAI, Gemini, Claude API, claude.ai) where the evals show weakness. One target file per vendor, notes under 4 kB each.
@@ -33,5 +33,6 @@ Why third: the README promises ChatGPT, Codex and Gemini, and only one eval case
 
 ## Later
 
-- [ ] Backend for semantic skill search (Cloudflare Worker, D1, Vectorize, free tiers first; phases and guardrails kept in the git history of this file). Nothing starts until usage is measured, `docs/privacy.md` has a plan for a network call, and the plugin directory's rules for network code in hook modules are known.
+- [x] Skill search backend: a Vercel function (`backend/`) calls the skills.sh API with the project's OIDC token, keeps skills with three Pass audits and 1,000 installs or more, and caches each query a day on the CDN; the plugin's `search` tool caches a day too and falls back to the catalog. The user installs nothing and needs no key.
+- [ ] Offer session tools (context-mode, caveman, ponytail) in `/skill-issue:skills`: what each does, its measured gain, that it runs as a hook every session rather than in the prompt, and what it hooks, installed only after the user's OK. Trust rule: the official marketplace, or a known repo with a license, recent activity and many stars.
 - [ ] Run the evals in CI on a schedule or before release, with a cost cap and a tolerance, since the judge is not deterministic and a case costs about $0.15.
