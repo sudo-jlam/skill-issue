@@ -24,7 +24,7 @@ for arm in without with; do
   extra=()
   [ "$arm" = with ] && extra=(--plugin-dir "$plugin")
   out="$(cd "$work" && claude -p --setting-sources project --model "$model" --output-format json --no-session-persistence \
-    --max-budget-usd 0.5 "${extra[@]}" "${tools[@]}" <<<"$prompt" 2>/dev/null || true)"
+    --max-budget-usd 0.5 ${extra[@]+"${extra[@]}"} ${tools[@]+"${tools[@]}"} <<<"$prompt" 2>/dev/null || true)"
   rm -rf "$work"
   printf '%s' "$out" | jq -r --arg arm "$arm" '
     "| \($arm) | \(.usage | .input_tokens + .cache_read_input_tokens + .cache_creation_input_tokens) | \(.usage.output_tokens) | \(.total_cost_usd * 1000 | round / 1000) | \(.result | length) | \([.result | scan("```[a-z]*\n([\\s\\S]*?)```") | .[0] | split("\n") | map(select(test("\\S"))) | length] | add // 0) | \(.num_turns) |"' \

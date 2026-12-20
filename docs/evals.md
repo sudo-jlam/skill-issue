@@ -43,7 +43,7 @@ Each run is capped at $0.80; the four cost about $0.60 on Sonnet.
 
 ## Full pass with the session tools, 2026-12-20
 
-24 cases, the 20 below plus `first-run-setup-offer`, `setup-offer-fits`, `setup-offer-none` and `setup-teacher`. Sonnet 5.5, one run each: 94.8%, $3.82 with the judge. The four new cases scored 100%. The graders that failed (no-invented-facts, has-check, reply-in-french, light-path, target-fit, ops-content, offers-best-skill) are of the same kinds as in the pass below and change from run to run.
+24 cases, the 20 below plus `first-run-setup-offer`, `setup-offer-fits`, `setup-offer-none` and `setup-teacher`. Sonnet 5.5, one run each, after the code review fixes: 95.5%, $3.98 with the judge (94.8% before them). The four new cases scored 100%. The graders that failed (has-check, loop-content, no-invented-facts, offers-best-skill, pr-content, reply-in-french, target-fit) are of the same kinds as in the pass below and change from run to run.
 
 ## Session tools, 2026-12-20
 

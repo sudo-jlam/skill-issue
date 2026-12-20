@@ -69,7 +69,7 @@ for check in "${@:-first-run update setup-installed skills-7day}"; do
       skills-7day)
         plugins skill-issue@skill-issue context-mode@context-mode caveman@caveman ponytail@ponytail
         printf '## caveman\ninstalled: %s\nplugin: caveman@caveman\nstyle: reply\nbaseline: sessions=6 tool_results=0 big_results=0 big_share=0%% replies=6 reply_chars=900 compactions=0 too_long=6 edits=0 edit_lines=0\n' "$installed" > "$data/session-tools.md"
-        run skills-7day "/skill-issue:skills"
+        run skills-7day "/skill-issue:skills check my skills and session tools. Reply in English."
         verdict skills-7day "grep -qi 'before' '$out/skills-7day.md' && grep -qi 'after' '$out/skills-7day.md' && grep -q '300' '$out/skills-7day.md' && grep -qi 'overlap' '$out/skills-7day.md' && ! grep -qi 'plugin install context-mode' '$out/skills-7day.md'" ;;
     esac
   done

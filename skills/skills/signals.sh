@@ -7,7 +7,8 @@ from="${1:?usage: signals.sh <from YYYY-MM-DD> [<to YYYY-MM-DD>]}"
 to="${2:-9999-12-31}"
 # SIGNALS_PROJECTS points at a folder of fixture transcripts, for tests.
 root="${SIGNALS_PROJECTS:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects}"
-mapfile -t files < <(find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -newermt "$from" 2>/dev/null)
+files=() # no mapfile: macOS ships bash 3.2
+while IFS= read -r f; do files+=("$f"); done < <(find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -newermt "$from" 2>/dev/null)
 if [ "${#files[@]}" -eq 0 ]; then echo "sessions=0"; exit 0; fi
 jq -nr --arg from "$from" --arg to "$to" '
   def userText: .type == "user" and (.message.content | type) == "string" and (.isMeta | not)

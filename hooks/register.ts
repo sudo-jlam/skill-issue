@@ -50,6 +50,7 @@ export const register: Register = on => {
           step: { type: 'integer', minimum: 1, maximum: 9 },
           total: { type: 'integer', minimum: 1, maximum: 9 },
           label: { type: 'string', description: 'What the step does, a few words' },
+          state: { type: 'boolean', description: '/skill-issue:prompt only, at step 1: also answer the update and first-run state' },
         },
         required: ['step', 'total', 'label'],
       },
@@ -85,16 +86,17 @@ export const register: Register = on => {
 
   // Answered at tool.call, ahead of the permission check: a progress line never asks.
   on('tool.call', { tool: PROGRESS }, async ($, e) => {
-    const { step, total, label } = e as unknown as { step: number; total: number; label: string }
+    const { step, total, label, state } = e as unknown as { step: number; total: number; label: string; state?: boolean }
     const all = Math.min(Math.max(1, Math.round(total) || 1), 9)
     const n = Math.min(Math.max(1, Math.round(step) || 1), all)
     // Claude Code already prefixes the plugin name, and the bar shows the count.
     $.ui.status(`${'▰'.repeat(n)}${'▱'.repeat(all - n)} ${label} · ${GAGS[(seed + n) % GAGS.length]}…`)
-    if (n !== 1) return { result: 'shown' }
+    if (n !== 1 || state !== true) return { result: 'shown' }
     // Step 1 answers the update and first-run state: the model skipped these files in its long read list.
     const note = await (async () => {
       const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
-      const read = (f: string) => $.fs.read(data + '/' + f).then(t => t.trim(), () => undefined)
+      // Only a missing file is a state; a refused check or read leaves the state unknown, so no note at all.
+      const read = async (f: string) => ((await $.fs.exists(data + '/' + f)) ? (await $.fs.read(data + '/' + f)).trim() : undefined)
       const { version } = JSON.parse(await $.fs.read($.plugin.root + '/.claude-plugin/plugin.json')) as { version: string }
       const [seen, profile, tip] = await Promise.all(['.version', 'profile.md', '.setup-tip'].map(read))
       return [

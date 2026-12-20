@@ -82,15 +82,16 @@ test('a progress call still draws in a non-interactive run', async ($, on) => {
 // step 1 reads the data folder: seed it, a missing file throws like the host
 const seed = (on: any, files: Record<string, string>) => {
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  const name = (e: any) => e.path.split('/').at(-1)
+  on('fs.exists', (_: any, e: any) => ({ value: e.path.startsWith('/data/') && name(e) in files }))
   on('fs.read', (_: any, e: any) => {
-    const name = e.path.split('/').at(-1)
-    if (name === 'plugin.json') return { value: '{"version": "0.6.0"}' }
-    if (e.path.startsWith('/data/') && name in files) return { value: files[name] }
+    if (name(e) === 'plugin.json') return { value: '{"version": "0.6.0"}' }
+    if (e.path.startsWith('/data/') && name(e) in files) return { value: files[name(e)] }
     throw new Error('ENOENT')
   })
 }
 const step1 = async ($: any) =>
-  JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context' }))
+  JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context', state: true }))
 
 test('step 1 reports an update, and no first run once set up', async ($, on) => {
   seed(on, { '.version': '0.5.1\n', 'profile.md': '# me' })
@@ -116,6 +117,26 @@ test('step 1 says nothing more when the version matches and the tip was shown', 
   const out = await step1($)
   expect(out).toContain('shown')
   expect(out).not.toMatch(/Updated|First run|No .version/)
+})
+
+test('step 1 without state: true, as other skills call it, gets no note', async ($, on) => {
+  seed(on, {})
+  await boot($, on, false)
+  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context' }))
+  expect(out).not.toMatch(/Updated|First run|No .version/)
+})
+
+test('a refused read leaves the state unknown: no first-run note', async ($, on) => {
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  on('fs.read', (_: any, e: any) => {
+    if (e.path.endsWith('plugin.json')) return { value: '{"version": "0.6.0"}' }
+    throw new Error('EACCES: permission denied')
+  })
+  on('fs.exists', () => {
+    throw new Error('EACCES: permission denied')
+  })
+  await boot($, on, false)
+  expect(await step1($)).not.toMatch(/Updated|First run|No .version/)
 })
 
 test('a refused fill tells the model to copy the prompt', async ($, on) => {
