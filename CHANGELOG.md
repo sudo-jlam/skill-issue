@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- README: how to update the plugin.
+
+### Changed
+
+- The progress line is shorter: the bar, an English label of one to three words, and the gag. The plugin name and the step count are gone, since Claude Code already shows the name and the bar shows the count.
+
 ## [0.5.1] - 2026-12-20
 
 ### Fixed

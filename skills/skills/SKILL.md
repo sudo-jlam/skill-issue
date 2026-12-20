@@ -5,7 +5,7 @@ disable-model-invocation: true
 effort: medium
 ---
 
-Talk to the user in ${user_config.reply_language} ("auto": the language they write in). Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, total 4, a short label) when that tool is available.
+Talk to the user in ${user_config.reply_language} ("auto": the language they write in). Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, total 4, a label of one to three English words) when that tool is available.
 
 Catalog: `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else `${CLAUDE_PLUGIN_ROOT}/skills/prompt/catalog.md`.
 

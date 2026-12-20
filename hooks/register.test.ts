@@ -14,7 +14,7 @@ test('a progress call draws the bar without asking', async ($, on) => {
   await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 2, total: 4, label: 'Questions' })
   await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 9, total: 4, label: 'Ready' })
 
-  expect(lines.map(l => l?.replace(/ · [^·]+…$/, ''))).toEqual(['skill-issue ▰▰▱▱ 2/4 · Questions', 'skill-issue ▰▰▰▰ 4/4 · Ready'])
+  expect(lines.map(l => l?.replace(/ · [^·]+…$/, ''))).toEqual(['▰▰▱▱ Questions', '▰▰▰▰ Ready'])
   // each line ends with a gag, a different one per step
   const gags = lines.map(l => l?.match(/ · ([^·]+)…$/)?.[1])
   expect(gags.every(g => GAGS.includes(g ?? ''))).toBe(true)
@@ -55,7 +55,7 @@ test('a progress call with bad numbers is clamped to a valid bar', async ($, on)
   await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 20, total: 20, label: 'Huge' })
 
   const bars = lines.map(l => l?.replace(/ · [^·]+…$/, ''))
-  expect(bars).toEqual(['skill-issue ▰ 1/1 · Zero', 'skill-issue ▰▰▰▰▰▰▰▰▰ 9/9 · Huge'])
+  expect(bars).toEqual(['▰ Zero', '▰▰▰▰▰▰▰▰▰ Huge'])
 })
 
 test('a progress call still draws in a non-interactive run', async ($, on) => {
@@ -69,7 +69,7 @@ test('a progress call still draws in a non-interactive run', async ($, on) => {
   await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context' })
 
   expect(lines).toHaveLength(1)
-  expect(lines[0]).toContain('1/4 · Context')
+  expect(lines[0]).toContain('▰▱▱▱ Context')
 })
 
 test('a refused fill tells the model to copy the prompt', async ($, on) => {

@@ -24,7 +24,7 @@ The user waits while this runs: aim for the first question within 15 seconds and
 
 ## Progress
 
-Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, total 4, a label of a few words in the reply language, such as "Contexte · profil, 2 fichiers"), in the same message as that step's other tool calls. When the tool is not available, skip it.
+Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, total 4, a label of one to three English words whatever the reply language, such as "Context", "Questions", "Draft", "Deliver"), in the same message as that step's other tool calls. When the tool is not available, skip it.
 
 ## 1. Context
 

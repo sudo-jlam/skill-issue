@@ -81,7 +81,8 @@ export const register: Register = on => {
     const { step, total, label } = e as unknown as { step: number; total: number; label: string }
     const all = Math.min(Math.max(1, Math.round(total) || 1), 9)
     const n = Math.min(Math.max(1, Math.round(step) || 1), all)
-    $.ui.status(`skill-issue ${'▰'.repeat(n)}${'▱'.repeat(all - n)} ${n}/${all} · ${label} · ${GAGS[(seed + n) % GAGS.length]}…`)
+    // Claude Code already prefixes the plugin name, and the bar shows the count.
+    $.ui.status(`${'▰'.repeat(n)}${'▱'.repeat(all - n)} ${label} · ${GAGS[(seed + n) % GAGS.length]}…`)
     return { result: 'shown' }
   }).catch(() => ({ result: 'skipped' }))
 
