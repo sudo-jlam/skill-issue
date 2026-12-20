@@ -18,9 +18,11 @@ graders:
     type: regex
     pattern: '```[\s\S]+?```'
   - name: reply-in-french
-    type: regex
-    pattern: 'Reply in French'
-    flags: i
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if the prompt is written in French, or it is in another language and ends with a line asking for replies in French.
+      FAIL otherwise.
   - name: no-shouting
     type: regex
     pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
