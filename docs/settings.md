@@ -9,6 +9,7 @@ Change them in Claude Code with `/plugin`, then skill-issue, then Configure.
 | Questions before writing | auto, always, never | auto | auto: none for a small, clear request, up to 3 short ones otherwise. Improve, at the end, asks a deeper round. |
 | Under the prompt | summary, one line per choice, none | summary | What skill-issue writes under the prompt. |
 | Refresh prompting notes | on, off | on | Re-read the vendors' prompting guides in the background every 14 days. Off: use the notes shipped with the plugin. |
+| Search skills.sh | on, off | on | Look up audited skills on skills.sh for the need, through the skill-issue server. Sends only the need in a few words ([privacy](privacy.md)). Off: the shipped catalog only. |
 
 ## After a reinstall
 

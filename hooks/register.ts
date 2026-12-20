@@ -2,6 +2,13 @@ import type { Register } from 'claude-code'
 
 const PROGRESS = 'mcp__skill-issue__progress'
 const FILL = 'mcp__skill-issue__fill'
+const SEARCH = 'mcp__skill-issue__search'
+
+// Our Vercel function in backend/: it searches skills.sh and keeps skills with three Pass audits.
+export const SEARCH_URL = 'https://skill-issue-search.vercel.app/api/search'
+const DAY = 86_400_000
+const KEPT = 50
+export const UNAVAILABLE = 'search unavailable: use the catalog lines only'
 
 // One gag per step, after the real label, like a game's loading screen.
 export const GAGS = [
@@ -54,6 +61,18 @@ export const register: Register = on => {
       isDeferred: false,
       isReadOnly: true,
     })
+    await $.tool.register({
+      name: 'search',
+      description:
+        'skill-issue only: find audited skills on skills.sh for one need. Send the need in 3 to 6 English words, never the request text, paths or names.',
+      inputSchema: {
+        type: 'object',
+        properties: { query: { type: 'string', minLength: 2, maxLength: 100, description: 'The need, such as "writing release notes"' } },
+        required: ['query'],
+      },
+      isDeferred: false,
+      isReadOnly: true,
+    })
     return started
   })
 
@@ -76,6 +95,22 @@ export const register: Register = on => {
         : `not filled (${box.refusal ?? 'refused'}): copy it instead`,
     }
   }).catch(() => ({ result: 'not filled: copy it instead' }))
+
+  // A day-long cache in the plugin's store, so a repeated need costs no request; any failure falls back to the catalog.
+  on('tool.call', { tool: SEARCH }, async ($, e) => {
+    const query = String((e as unknown as { query?: string }).query ?? '').trim().toLowerCase().slice(0, 100)
+    if (query.length < 2) return { result: UNAVAILABLE }
+    const key = 'search:' + query
+    const hit = (await $.store.get(key)) as { at: number; text: string } | undefined
+    if (hit && Date.now() - hit.at < DAY) return { result: hit.text }
+    const res = await $.http.fetch(SEARCH_URL + '?q=' + encodeURIComponent(query), { timeoutMs: 5000 })
+    if (!res.ok) return { result: UNAVAILABLE }
+    await $.store.delete(key)
+    await $.store.set(key, { at: Date.now(), text: res.text })
+    const old = (await $.store.keys()).filter(k => k.startsWith('search:')).slice(0, -KEPT)
+    for (const k of old) await $.store.delete(k)
+    return { result: res.text }
+  }).catch(() => ({ result: UNAVAILABLE }))
 
   on('turn.complete', ($, e, next) => {
     $.ui.status(undefined)

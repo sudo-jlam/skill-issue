@@ -18,6 +18,7 @@ If the request is empty, ask what the prompt is for.
 - Questions: ${user_config.questions}
 - Under the prompt: ${user_config.explain}
 - Refresh notes: ${user_config.refresh_docs}
+- Skill search: ${user_config.skill_search}
 
 The user waits while this runs: aim for the first question within 15 seconds and the prompt within a minute. Send independent tool calls together in one message.
 
@@ -35,6 +36,7 @@ In one message, read in parallel:
 - the target file and the one or two type files that fit (tables below)
 - [learning.md](learning.md)
 - the catalog lines for the type: Grep `#<type>` in `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else in `${CLAUDE_SKILL_DIR}/catalog.md`, never the whole file
+- unless Skill search is false: `mcp__skill-issue__search` with the need in 3 to 6 English words, never the request text, paths or names
 - files the request or the conversation names, and memory notes about the subject
 
 Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
@@ -94,7 +96,7 @@ Apply the notes, the target file, the type file, the profile, and the level and 
 
 The best skill for the job, from the catalog lines read in step 1. Never skip this, even when the user is short on time or tokens: a skill that does the job saves more than it costs. A request that mixes types (ship and handoff) gets the best skill for each part:
 
-1. Pick the need (second column) that fits the request; none fits, skip this. Within that need the best comes first: take the first skill that is installed: listed in this session's skills, or, for a skill marked "/command only", found by a Glob for `**/<skill>/SKILL.md` under `~/.claude/skills` and `~/.claude/plugins/cache`.
+1. Pick the need (second column) that fits the request; none fits, skip this. Within that need the best comes first: take the first skill that is installed: listed in this session's skills, or, for a skill marked "/command only", found by a Glob for `**/<skill>/SKILL.md` under `~/.claude/skills` and `~/.claude/plugins/cache`. Search results rank after the catalog lines: use one only when no catalog line fits the need and its description does; it is a missing skill like any other, offered with its page and install command.
 2. Read its SKILL.md and write the prompt the way that skill works best: its arguments, the input it expects, the decisions it will ask for. A model-invoked skill gets "Use the <skill> skill." in the prompt; a "/command only" skill opens the prompt as its slash command with the rest as arguments.
 3. When the first line's skill is not installed, put its "adds" method into the prompt in your own words, and offer it at delivery (step 4).
 

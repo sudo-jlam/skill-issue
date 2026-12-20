@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { GAGS } from './register'
+import { GAGS, SEARCH_URL, UNAVAILABLE } from './register'
 
 test('a progress call draws the bar without asking', async ($, on) => {
   const lines: (string | undefined)[] = []
@@ -105,4 +105,56 @@ test('the status line is cleared when the turn completes', async ($, on) => {
   await $.turn.complete({ answer: 'Done.', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' })
 
   expect(lines.at(-1)).toBeUndefined()
+})
+
+// an in-memory $.store, since the test engine has none
+const memoryStore = (on: any) => {
+  const kept = new Map<string, unknown>()
+  on('store.get', (_: any, e: any) => ({ value: kept.get(e.key) }))
+  on('store.set', (_: any, e: any) => {
+    kept.set(e.key, e.value)
+    return { value: undefined }
+  })
+  on('store.delete', (_: any, e: any) => {
+    kept.delete(e.key)
+    return { value: undefined }
+  })
+  on('store.keys', () => ({ value: [...kept.keys()] }))
+}
+
+test('a search asks the backend once, then answers from the cache', async ($, on) => {
+  const urls: string[] = []
+  memoryStore(on)
+  on('http.fetch', (_, e) => {
+    urls.push(e.url)
+    return { value: { status: 200, ok: true, headers: {}, text: '{"skills":[]}' } }
+  })
+  await boot($, on)
+
+  const first: any = await $.tool.call({ tool: 'mcp__skill-issue__search', query: ' Writing Release Notes ' })
+  const second: any = await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'writing release notes' })
+
+  expect(urls).toEqual([SEARCH_URL + '?q=writing%20release%20notes'])
+  expect(JSON.stringify(first)).toContain('skills')
+  expect(JSON.stringify(second)).toContain('skills')
+})
+
+test('a search the backend refuses falls back to the catalog', async ($, on) => {
+  on('http.fetch', () => ({ value: { status: 502, ok: false, headers: {}, text: '' } }))
+  await boot($, on)
+
+  const out: any = await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'debugging' })
+
+  expect(JSON.stringify(out)).toContain(UNAVAILABLE)
+})
+
+test('a search that cannot reach the network falls back to the catalog', async ($, on) => {
+  on('http.fetch', () => {
+    throw new Error('offline')
+  })
+  await boot($, on)
+
+  const out: any = await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'debugging' })
+
+  expect(JSON.stringify(out)).toContain(UNAVAILABLE)
 })

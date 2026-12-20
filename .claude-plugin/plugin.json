@@ -8,6 +8,9 @@
   },
   "repository": "https://github.com/sudo-jlam/skill-issue",
   "license": "MIT",
+  "network": {
+    "hosts": ["skill-issue-search.vercel.app"]
+  },
   "keywords": [
     "prompt",
     "prompt-engineering",
@@ -58,6 +61,12 @@
       "type": "boolean",
       "title": "Refresh prompting notes",
       "description": "Re-read the vendors' prompting guides in the background every 14 days. Off: use the notes shipped with the plugin.",
+      "default": true
+    },
+    "skill_search": {
+      "type": "boolean",
+      "title": "Search skills.sh",
+      "description": "Look up audited skills on skills.sh for the need, through the skill-issue server. Sends only the need in a few words. Off: the shipped catalog only.",
       "default": true
     }
   }
