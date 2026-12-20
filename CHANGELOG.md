@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-20
+
 ### Changed
 
 - context-mode is measured: on a 3,000-line log task it cuts input tokens by half (median 141K to 71K), turns from 7 to 3 and cost by 18%. The catalog line and [docs/evals.md](docs/evals.md) carry the numbers.
@@ -89,7 +91,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - First commit of the plugin, at version 0.3.2. This version has no tag.
 
-[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/sudo-jlam/skill-issue/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/sudo-jlam/skill-issue/compare/v0.4.0...v0.5.0
