@@ -8,9 +8,9 @@ What comes next, most important first. Items leave this file when they ship and 
 
 Why first: every later change, including those made by another AI, gets checked without a manual step.
 
-- [ ] Run `claude plugin validate . --strict` and `claude plugin test .` in CI on every push.
-- [ ] Expand hook tests beyond the two progress and fill cases: non-interactive runs, refused fill, missing tools, disabled refresh.
-- [ ] Done when: a pull request shows the validation and test results without a manual step.
+- [x] Run `claude plugin validate . --strict` and `claude plugin test .` in CI on every push (`.github/workflows/ci.yml`, written, not yet run on GitHub).
+- [x] Expand hook tests: clamped progress numbers, non-interactive run, refused fill, fill that throws, status cleared at turn end. Missing tools and a disabled refresh are not handled by `hooks/register.ts` (the refresh lives in `SKILL.md`), so they have no hook test.
+- [ ] Done when: a pull request shows the validation and test results without a manual step. This needs the first push to GitHub.
 
 ## 2. Measurements
 
