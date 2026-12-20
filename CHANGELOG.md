@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- context-mode is measured: on a 3,000-line log task it cuts input tokens by half (median 141K to 71K), turns from 7 to 3 and cost by 18%. The catalog line and [docs/evals.md](docs/evals.md) carry the numbers.
+
 ## [0.6.0] - 2026-12-20
 
 ### Added

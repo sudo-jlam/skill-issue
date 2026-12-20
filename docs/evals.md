@@ -66,11 +66,14 @@ Tasks live in `scripts/gain-tasks/`: `reply` (an explanation, for reply length),
 | ponytail | 5.3.3 | code: USD | 0.037 | 0.056 | +51% |
 | ponytail | 5.3.3 | reply, 1 run: output tokens | 1,080 | 660 | -39% |
 | ponytail | 5.3.3 | reply, 1 run: input tokens, one turn | 19,079 | 22,463 | +3,384 a request |
-| context-mode | 2.2.21 | big-output | | | not measured |
+| context-mode | 2.2.21 | big-output: input tokens | 141,344 | 71,035 | -50% |
+| context-mode | 2.2.21 | big-output: output tokens | 1,226 | 700 | -43% |
+| context-mode | 2.2.21 | big-output: turns | 7 | 3 | fewer turns |
+| context-mode | 2.2.21 | big-output: USD | 0.071 | 0.058 | -18% |
 
 - caveman shortens replies, but on a one-turn task the text it adds to every request costs more than it saves. In a long session that text is read from the cache at a tenth of the price while every reply stays shorter, so it pays off when replies are long and many.
 - ponytail writes much less code, at the price of extra turns on a small task. The cost figure is for a one-function task; on real changes the saving in code to review is the point, and it is not measured here.
-- context-mode needs Node 24.15 or later; the test machine has Node 22, so its hooks did not start, and two runs of the log task were within noise (116k and 140k input tokens without, 118k and 94k with). Its own benchmarks are not repeated here.
+- context-mode needs Node 24.15 or later; measured with Node 24.22.3. On the log task it keeps the raw log out of the context: every run with it took 3 turns and about 71k input tokens, while runs without it took 5 to 17 turns and 116k to 260k. Its own benchmarks are not repeated here.
 - These are single tasks on one machine and one model; gains differ by user, which is why setup offers a tool only on a matching signal and `/skill-issue:skills` checks it after 7 days.
 
 ## Results, 2026-12-20
