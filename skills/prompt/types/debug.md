@@ -5,7 +5,7 @@ A debug prompt carries:
 - The symptom, the machine, the steps to reproduce, the expected and actual result.
 - The evidence the user gave (screenshot path, error text) and where the AI should look for more: log locations, configs, what changed recently.
 - The order: find the root cause and show it (file:line, log line) before editing; fix at the root; add a check that failed before the fix.
-- Self-verification: after the fix, the AI replays the user's steps and shows the result. Skipping this is the usual cause of "still broken" rounds.
+- Self-verification: after the fix, the AI replays the user's steps and shows the result. Skipping this is the usual cause of "still broken" rounds. For a symptom that comes and goes (freeze, crash, stutter), the check states how long or how many times it must run clean, since one clean run proves little.
 - What must keep working, especially features that broke in earlier fixes.
 - Act or only explain, and which actions need the user's OK (installing packages, restarting services).
 

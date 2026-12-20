@@ -8,7 +8,7 @@ The pipeline: plan, fresh context, loop, report. Deliver two things.
    - goal, scope and non-goals
    - decisions already made, so a fresh session keeps them
    - ordered checkbox steps, each small, finished on its own, with its check
-   - stop conditions and the budgets: time, usage or money, and the most agents at once
+   - stop conditions and the budgets: time, usage or money, and the most agents at once. A money budget is a hard cap the harness enforces, such as `--max-budget-usd` on the command written inside the prompt, since an agent that estimates its own spend overshoots it
    - the end action, if the user asked for one
    - a status table, kept current: done, running, next, time left, what the user can test now
 2. The loop prompt, for a session with no memory: read the plan; take the first unchecked box; do it; run its check; tick the box with a one-line note; repeat. Stop when every box is ticked, a check fails twice, a decision needs the user, or the time budget runs out. End with the report the profile describes.

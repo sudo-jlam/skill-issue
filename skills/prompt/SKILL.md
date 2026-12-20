@@ -19,8 +19,6 @@ If the request is empty, ask what the prompt is for.
 - Under the prompt: ${user_config.explain}
 - Refresh notes: ${user_config.refresh_docs}
 
-When the prompt language differs from the reply language, the prompt ends with "Reply in <reply language>." It sets the language of the chat replies; files, code, commits and PRs keep the language the repo or the profile gives them.
-
 The user waits while this runs: aim for the first question within 15 seconds and the prompt within a minute. Send independent tool calls together in one message.
 
 ## Progress
@@ -92,6 +90,7 @@ Apply the notes, the target file, the type file, the profile, and the level and 
 - the files and data to include, and where to look for the rest
 - the final report the user wants (profile, Reports)
 - the extras from the target file that fit this task, added by default: in the prompt, or as a command to type before it
+- when the prompt language differs from the reply language, the last line "Reply in <reply language>.": it sets the language of the chat replies, while files, code, commits and PRs keep the language the repo or the profile gives them
 
 The best skill for the job, from the catalog lines read in step 1. Never skip this, even when the user is short on time or tokens: a skill that does the job saves more than it costs. A request that mixes types (ship and handoff) gets the best skill for each part:
 
@@ -101,7 +100,7 @@ The best skill for the job, from the catalog lines read in step 1. Never skip th
 
 One prompt, one deliverable: a bigger request becomes its first slice, with the rest named as next steps.
 
-Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), or an assumption, listed together in the prompt. The prompt holds nothing for the user to fill in.
+Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), or an assumption, listed together in the prompt. The prompt holds nothing for the user to fill in. A fact that the request, the profile and the files did not give (the OS or distro, the framework, "nothing else changed") is never written as known: the receiving AI checks it, or it goes in the assumptions, since a wrong fact stated as known sends the work the wrong way.
 
 Keep every constraint the user stated. State each rule once, in plain sentence case, with its reason. Thinking depth belongs to the effort or reasoning setting, so the prompt spends its words on the task. Leave out folklore: personas for accuracy, tips, ALL CAPS, "think step by step", "loop until done". For a target other than Claude Code, leave out personal details the task does not need (home paths, account names, addresses, other people's names): the prompt goes to another service.
 
@@ -116,7 +115,7 @@ Show, in this order:
    - one line per choice: the summary, then one line per important part of the prompt saying why it is there.
    - none: nothing.
 4. When a missing source (profile, notes) changed the prompt, one line saying so; otherwise nothing about it.
-5. When step 3 found a better skill that is not installed: one line with its name, what it adds, its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
+5. When step 3 found a better skill that is not installed, even when the user asked for a short reply: one line with its name, what it adds, its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
 6. Once every 30 days (`${CLAUDE_PLUGIN_DATA}/.skills-tip` missing or older): one line in the reply language, "Tip: /skill-issue:skills shows which skills you use, which overlap and which you are missing.", and touch that file.
 7. When there is no profile and `${CLAUDE_PLUGIN_DATA}/.setup-tip` does not exist: one line in the reply language, "Tip: /skill-issue:setup (about 1 min) fits prompts to how you work.", and create that file, empty.
 

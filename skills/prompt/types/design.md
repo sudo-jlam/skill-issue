@@ -1,6 +1,6 @@
 # Design: look, layout, motion, mockups
 
-Small change from a screenshot ("flatter", "20% more transparent"): the light path. The prompt names the element, the exact change and its numbers, says everything else stays as it is, and asks for before and after screenshots of the real app or desktop. No variants, no plan mode, no questions unless the element is unclear.
+Small change from a screenshot ("flatter", "20% more transparent"): the light path. The prompt names the element, the exact change and its numbers, says everything else stays as it is (size, shape and content included: "flatter" means shadow, gradient or border, not a new shape), and asks for before and after screenshots of the real app or desktop. No variants, no plan mode, no questions unless the element is unclear.
 
 Assets: a vector logo asks for SVG with the palette and sizes; pixel art for the grid size and palette; 3D for the format (glTF) and polygon budget; sound for the format, length and loudness. The check is the asset shown or played in place.
 
