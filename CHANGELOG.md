@@ -8,10 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Session tools. `/skill-issue:setup` offers context-mode, caveman or ponytail when the interview's frictions or the counted signals fit: at most 2, never one already installed, never two of the same style, installed only with your OK. `/skill-issue:skills` checks each one after 7 days, counts before and after, and offers to remove one that did not help. Measured gains in [docs/evals.md](docs/evals.md).
+- The setup interview adapts to you: rounds built from what the machine already says and your answers, so a teacher gets no developer questions.
+- The first `/prompt` delivers the prompt, then offers the setup once.
+- After an update, `/prompt` says in one line what changed and deletes data-folder copies of the catalog and notes older than the shipped ones.
+- Setup offers to turn on auto-update for the skill-issue marketplace, through Claude Code's own setting.
+- `scripts/session-tool-gain.sh` measures a session tool on the same task; `scripts/fixture-runs.sh` checks the update line, the first run and the 7-day check through `claude -p` on fixtures; `scripts/test-signals.sh` checks the signal counts. Four eval cases cover the first run and setup.
 - README: how to update the plugin.
 
 ### Changed
 
+- The first progress call reports an update or a first run, read by the plugin itself, since the model skipped those files in its long read list.
 - The progress line is shorter: the bar, an English label of one to three words, and the gag. The plugin name and the step count are gone, since Claude Code already shows the name and the bar shows the count.
 
 ## [0.5.1] - 2026-12-20

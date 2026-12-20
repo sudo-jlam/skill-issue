@@ -5,7 +5,10 @@
 ```
 claude plugin validate . --strict
 claude plugin test .
+scripts/test-signals.sh
 ```
+
+`scripts/test-signals.sh` runs `skills/skills/signals.sh` on fixture transcripts and checks its counts.
 
 ## Eval cases
 
@@ -21,7 +24,26 @@ scripts/eval-numbers.sh -j 4
 - `--max-cost-usd` caps the spend; the script sets $5 by default.
 - The script uses `--ablation none`. Run `claude plugin eval` by hand for the no-plugin arm.
 
-A case costs about $0.15 with the judge, so a pass of 20 cases costs about $3. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
+A `/prompt` case costs about $0.15 with the judge and a setup case about $0.25, so a pass of 24 cases costs about $4. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
+
+## Fixture runs
+
+Eval runs deny reads of the plugin data folder and, without a sandbox backend, the shell, so they cannot test what depends on that folder. `scripts/fixture-runs.sh` runs `/prompt`, setup and `/skill-issue:skills` through `claude -p` instead, with a fake `claude` first on PATH that answers `plugin list` from fixtures and refuses installs, and a throwaway data folder (`skill-issue-inline`):
+
+```
+scripts/fixture-runs.sh first-run update setup-installed skills-7day
+```
+
+- `first-run`: the prompt comes before the setup offer.
+- `update`: with `.version` at 0.0.1, the reply says "Updated to <version>".
+- `setup-installed`: setup does not offer a tool already installed.
+- `skills-7day`: the 7-day check shows counts before and after and flags overlapping tools.
+
+Each run is capped at $0.80; the four cost about $0.60 on Sonnet.
+
+## Full pass with the session tools, 2026-12-20
+
+24 cases, the 20 below plus `first-run-setup-offer`, `setup-offer-fits`, `setup-offer-none` and `setup-teacher`. Sonnet 5.5, one run each: 94.8%, $3.82 with the judge. The four new cases scored 100%. The graders that failed (no-invented-facts, has-check, reply-in-french, light-path, target-fit, ops-content, offers-best-skill) are of the same kinds as in the pass below and change from run to run.
 
 ## Session tools, 2026-12-20
 

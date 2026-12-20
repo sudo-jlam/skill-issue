@@ -30,11 +30,11 @@ claude plugin marketplace update skill-issue
 claude plugin update skill-issue@skill-issue
 ```
 
-Then restart Claude Code. To update at each start without these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces. Your settings, profile and learned answers are kept.
+Then restart Claude Code. To update at each start without these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it. Your settings, profile and learned answers are kept.
 
 ## Quick start
 
-1. In Claude Code, run `/skill-issue:setup` once: a one-minute interview so prompts fit how you work.
+1. In Claude Code, run `/skill-issue:setup` once: a short interview so prompts fit how you work. The first `/prompt` offers it too.
 2. Type `/prompt` and what you want, in your own words. Claude Code completes it to `/skill-issue:prompt`.
 3. Pick what to do with the prompt: Launch it in a new Claude Code terminal, Copy it for another AI, Improve it with a deeper round of questions, or Done.
 
@@ -43,6 +43,7 @@ Then restart Claude Code. To update at each start without these commands, turn o
 - **Asks only what it can't guess**: none for a small, clear request, up to 3 short questions otherwise.
 - **Follows each vendor's own guide**: prompting notes from Anthropic, OpenAI and Google, re-read from their public guides every 14 days.
 - **Picks the best tools for the job, not the most**: a catalog built from the [skills.sh](https://skills.sh) leaderboard and its security audits, plus a live search of skills.sh for needs the catalog misses. Tools are picked to complete each other, never two that do the same job. Nothing is installed without your OK.
+- **Session tools, only when they fit**: setup offers context-mode, caveman or ponytail only when your answers or your session counts match one, and `/skill-issue:skills` checks after 7 days whether it helped.
 - **Learns as you go**: answer the same way 3 times and it stops asking; correct the same thing twice and it stops doing it.
 
 ## Commands
@@ -50,7 +51,7 @@ Then restart Claude Code. To update at each start without these commands, turn o
 | Command | What it does |
 |---|---|
 | `/prompt <request>` | Writes the prompt (short for `/skill-issue:prompt`) |
-| `/skill-issue:setup` | One-minute interview, then a few starter skills that fit you |
+| `/skill-issue:setup` | A short interview that adapts to you, then the session tools and starter skills that fit |
 | `/skill-issue:skills` | Checks your skills: usage, overlaps, gaps |
 
 ## Settings
@@ -76,7 +77,7 @@ Change them with `/plugin`, then skill-issue, then Configure. Values and details
 | [Privacy](docs/privacy.md) | What it reads, what it stores, what leaves your machine |
 | [Evals](docs/evals.md) | Tests, eval cases, and how to run them |
 | [Changelog](CHANGELOG.md) | What changed in each version |
-| [Roadmap](ROADMAP.md) | What comes next: session tools, then non-Claude targets |
+| [Roadmap](ROADMAP.md) | What comes next: CI evals, then non-Claude targets |
 
 ## License
 
