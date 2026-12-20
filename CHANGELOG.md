@@ -6,17 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 
+- Skill search. `/prompt` names the need in a few English words and looks up audited skills on skills.sh through the skill-issue server, a Vercel function in `backend/`. It keeps skills with Pass from Gen Agent Trust Hub, Socket and Snyk and 1,000 installs or more, with their description and one-step install. Results rank after the shipped catalog. No key or setup for the user; answers are cached a day on the server and on the user's machine; any failure falls back to the catalog. Turn it off with the new "Search skills.sh" setting. [docs/privacy.md](docs/privacy.md) says what is sent.
+- `scripts/eval-numbers.sh`: one command that runs the evals and prints score, time, tokens and USD per case.
+- Measured results in [docs/evals.md](docs/evals.md): 95.3% on 20 cases for both Sonnet and Opus, Opus at about 2.7 times the cost; a median of 17 s to the prompt and about $0.09 a run on Sonnet.
+- CI runs `claude plugin validate . --strict` and `claude plugin test .` on every push.
 - Plugin icon in `.claude-plugin/icon.png` and repository banner in `assets/banner.png`, shown at the top of the README. Their VectorCraft sources are ignored by git.
-- Roadmap in [ROADMAP.md](ROADMAP.md), ordered by priority: CI, measurements, non-Claude targets, then the backend for semantic search as a later item. It states that today this is a Claude Code plugin and the goal is every other target and tool.
+- Roadmap in [ROADMAP.md](ROADMAP.md), ordered by priority.
 
 ### Changed
 
+- Prompts never state as known a fact the request did not give (OS, framework, "nothing else changed"): the receiving AI checks it, or it is listed as an assumption.
+- The "Reply in <language>." line is part of the draft checklist, and the skill offer stays when the user asks for a short reply.
+- Debug prompts give a symptom that comes and goes a check with a duration or a repeat count; writing prompts reread the output against the request; new-project specs are approved by the user and name the final check; the design light path keeps size, shape and content; a loop's money budget is a hard cap on the command.
+- Eval graders judge the prompt, not the reply around it (improve-prompt, learn-redis, design-premium).
+- `/prompt` runs on Sonnet; a case costs about $0.15 with the judge.
+- `/prompt` never skips the skill pick, and handoff requests run the installed handoff skill last.
 - `.claude/CLAUDE.md` is tracked again, so a fresh clone carries the repo rules.
-- `/prompt` runs on Sonnet. Final evals on 16 shared cases: Sonnet 101/108, Opus 102/108.
-- `/prompt` never skips the skill pick.
-- Handoff requests run the installed handoff skill last.
 
 ## [0.4.0] - 2026-12-16
 
@@ -52,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - First commit of the plugin, at version 0.3.2. This version has no tag.
 
-[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sudo-jlam/skill-issue/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sudo-jlam/skill-issue/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sudo-jlam/skill-issue/compare/c13b9bf...v0.4.0
 [0.3.2]: https://github.com/sudo-jlam/skill-issue/commit/c13b9bf
