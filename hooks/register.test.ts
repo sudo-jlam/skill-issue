@@ -1,5 +1,12 @@
 import { expect, test } from 'claude-code/testing'
-import { GAGS, SEARCH_URL, UNAVAILABLE } from './register'
+import { GAGS, SEARCH_URL, UNAVAILABLE, news } from './register'
+
+test('the update line takes the first sentence of the version first entry', async () => {
+  const log = '## [0.6.0] - 2026-12-21\n\n### Added\n\n- Session tools. More text.\n- Other.\n\n## [0.5.1]\n\n- Old.\n'
+  expect(await news(Promise.resolve(log), '0.6.0')).toBe('Updated to 0.6.0: Session tools.')
+  expect(await news(Promise.resolve(log), '0.7.0')).toBe('Updated to 0.7.0.')
+  expect(await news(Promise.reject(new Error('ENOENT')), '0.6.0')).toBe('Updated to 0.6.0.')
+})
 
 test('a progress call draws the bar without asking', async ($, on) => {
   const lines: (string | undefined)[] = []
@@ -70,6 +77,45 @@ test('a progress call still draws in a non-interactive run', async ($, on) => {
 
   expect(lines).toHaveLength(1)
   expect(lines[0]).toContain('▰▱▱▱ Context')
+})
+
+// step 1 reads the data folder: seed it, a missing file throws like the host
+const seed = (on: any, files: Record<string, string>) => {
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  on('fs.read', (_: any, e: any) => {
+    const name = e.path.split('/').at(-1)
+    if (name === 'plugin.json') return { value: '{"version": "0.6.0"}' }
+    if (e.path.startsWith('/data/') && name in files) return { value: files[name] }
+    throw new Error('ENOENT')
+  })
+}
+const step1 = async ($: any) =>
+  JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context' }))
+
+test('step 1 reports an update, and no first run once set up', async ($, on) => {
+  seed(on, { '.version': '0.5.1\n', 'profile.md': '# me' })
+  await boot($, on, false)
+  const out = await step1($)
+  expect(out).toContain('Updated from 0.5.1')
+  expect(out).toContain('Updated to 0.6.0.')
+  expect(out).not.toContain('First run')
+})
+
+test('step 1 reports a first run with no version file', async ($, on) => {
+  seed(on, {})
+  await boot($, on, false)
+  const out = await step1($)
+  expect(out).toContain('First run')
+  expect(out).toContain('No .version yet')
+  expect(out).not.toContain('Updated')
+})
+
+test('step 1 says nothing more when the version matches and the tip was shown', async ($, on) => {
+  seed(on, { '.version': '0.6.0', '.setup-tip': '' })
+  await boot($, on, false)
+  const out = await step1($)
+  expect(out).toContain('shown')
+  expect(out).not.toMatch(/Updated|First run|No .version/)
 })
 
 test('a refused fill tells the model to copy the prompt', async ($, on) => {

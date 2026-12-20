@@ -61,7 +61,7 @@ for check in "${@:-first-run update setup-installed skills-7day}"; do
       update)
         echo 0.0.1 > "$data/.version"; : > "$data/.setup-tip"
         run update "/skill-issue:prompt rename my holiday photos by date"
-        verdict update "grep -q 'Updated to [0-9]' '$out/update.md'" ;;
+        verdict update "grep -qi 'Updated to [0-9]' '$out/update.md'" ;;
       setup-installed)
         plugins skill-issue@skill-issue context-mode@context-mode
         run setup-installed "/skill-issue:setup I code every day in a big monorepo. Test logs are huge and long sessions lose track. Replies are fine as they are."

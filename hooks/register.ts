@@ -10,6 +10,13 @@ const DAY = 86_400_000
 const KEPT = 50
 export const UNAVAILABLE = 'search unavailable: use the catalog lines only'
 
+// The "Updated to" line: the version's first CHANGELOG entry, cut to its first sentence.
+export const news = async (changelog: Promise<string>, version: string) => {
+  const section = (await changelog.catch(() => '')).split(/^## /m).find(s => s.startsWith('[' + version + ']')) ?? ''
+  const first = section.match(/^- (.+)$/m)?.[1]?.split(/(?<=\.) /)[0]?.replace(/\.$/, '')
+  return 'Updated to ' + version + (first ? ': ' + first + '.' : '.')
+}
+
 // One gag per step, after the real label, like a game's loading screen.
 export const GAGS = [
   'collecting skill points',
@@ -77,13 +84,26 @@ export const register: Register = on => {
   })
 
   // Answered at tool.call, ahead of the permission check: a progress line never asks.
-  on('tool.call', { tool: PROGRESS }, ($, e) => {
+  on('tool.call', { tool: PROGRESS }, async ($, e) => {
     const { step, total, label } = e as unknown as { step: number; total: number; label: string }
     const all = Math.min(Math.max(1, Math.round(total) || 1), 9)
     const n = Math.min(Math.max(1, Math.round(step) || 1), all)
     // Claude Code already prefixes the plugin name, and the bar shows the count.
     $.ui.status(`${'▰'.repeat(n)}${'▱'.repeat(all - n)} ${label} · ${GAGS[(seed + n) % GAGS.length]}…`)
-    return { result: 'shown' }
+    if (n !== 1) return { result: 'shown' }
+    // Step 1 answers the update and first-run state: the model skipped these files in its long read list.
+    const note = await (async () => {
+      const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+      const read = (f: string) => $.fs.read(data + '/' + f).then(t => t.trim(), () => undefined)
+      const { version } = JSON.parse(await $.fs.read($.plugin.root + '/.claude-plugin/plugin.json')) as { version: string }
+      const [seen, profile, tip] = await Promise.all(['.version', 'profile.md', '.setup-tip'].map(read))
+      return [
+        seen === undefined ? 'No .version yet: step 4.8 writes ' + version + ' to it.' : '',
+        seen && seen !== version ? 'Updated from ' + seen + ': end the reply with this line, in the reply language: "' + (await news($.fs.read($.plugin.root + '/CHANGELOG.md'), version)) + '" Then do the rest of news.md.' : '',
+        profile === undefined && tip === undefined ? 'First run: step 4.7 makes the setup offer.' : '',
+      ].filter(Boolean).join(' ')
+    })().catch(() => '')
+    return { result: note ? 'shown. ' + note : 'shown' }
   }).catch(() => ({ result: 'skipped' }))
 
   // Only the prompt box changes, so it never asks either.

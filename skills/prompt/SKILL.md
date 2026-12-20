@@ -30,6 +30,7 @@ Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, tot
 
 In one message, read in parallel:
 
+- `${CLAUDE_PLUGIN_DATA}/session-tools.md`, for step 4.8; the update and first-run state, for steps 4.7 and 4.8, come in the answer of the step 1 progress call (without that tool: Grep `"version"` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, and Read `${CLAUDE_PLUGIN_DATA}/.version` and `${CLAUDE_PLUGIN_DATA}/.setup-tip`; a missing file is a state too)
 - `${CLAUDE_PLUGIN_DATA}/profile.md`: who the user is, their projects, accounts and preferences
 - `${CLAUDE_PLUGIN_DATA}/learned.md`: their level, the answers they always give, the corrections they made before ([learning.md](learning.md))
 - the notes for the target: `${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md` when it exists, else `${CLAUDE_SKILL_DIR}/notes/<vendor>.md`
@@ -38,7 +39,6 @@ In one message, read in parallel:
 - the catalog lines for the type: Grep `#<type>` in `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else in `${CLAUDE_SKILL_DIR}/catalog.md`, never the whole file
 - unless Skill search is false: `mcp__skill-issue__search` with the need in 3 to 6 English words, named the way a skill author would ("fix layout shift", not "my page jumps around"), since the search matches skill descriptions; never the request text, paths or names
 - files the request or the conversation names, and memory notes about the subject
-- the plugin version (Grep `"version"` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`), and the state files `${CLAUDE_PLUGIN_DATA}/.version`, `${CLAUDE_PLUGIN_DATA}/.setup-tip` and `${CLAUDE_PLUGIN_DATA}/session-tools.md` (a missing file is a state too: steps 4.7 and 4.8 act on it)
 
 Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
 
@@ -123,7 +123,7 @@ Show, in this order:
 7. First run, when there is no profile and `${CLAUDE_PLUGIN_DATA}/.setup-tip` does not exist: the setup offer, made once, after the prompt. In an interactive run it is the second question of the "What now?" call below; in a non-interactive run, one line in the reply language, "Tip: /skill-issue:setup (about 2 min) fits prompts to how you work." Then create that file, empty.
 8. When `.version` exists and differs from the plugin version, or session-tools.md lists a tool installed 7 or more days ago with no `tipped:` date, follow [news.md](news.md). When `.version` is missing, write the plugin version to it.
 
-Without AskUserQuestion (a non-interactive run), that reply is the last message: no menu, no learning step, nothing after it.
+Items 6 to 8 apply in a non-interactive run too. Without AskUserQuestion (a non-interactive run), that reply is the last message: no menu, no learning step, nothing after it.
 
 Claude Code target, before the menu: save the prompt to `${CLAUDE_PLUGIN_DATA}/prompts/<topic>.md` (topic: two or three words, kebab-case) and pick its folder: the root of the project the prompt works on, or the home folder when the prompt moves or creates that project. The run command, one line a person and an AI both read at a glance. Inside herdr (`HC_TERMINAL_ID` set): `herdr-app do tab.new --name "<Topic>" --folder <folder> --argv '["claude"]' --task "$(cat <prompt file>)"`, a tab in the open window whose first message is the prompt. Otherwise: `cd <folder> && claude -n "<Topic>" "$(cat <prompt file>)"`.
 
