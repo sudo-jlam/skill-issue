@@ -1,3 +1,4 @@
 evals/results/
 .claude/settings.local.json
 *.vectorcraft
+!assets/banner.vectorcraft
