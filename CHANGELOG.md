@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-21
+
+### Changed
+
+- Prompts for Claude Code tell the AI to ask its questions with the AskUserQuestion tool, 2 to 4 options each, the recommended one first, unless the user asks for plain text.
+- The README says an update loads at the next start or `/reload-plugins`, and that auto-update checks for new versions in the background.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added
