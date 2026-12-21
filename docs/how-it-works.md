@@ -2,7 +2,7 @@
 
 ## What you see
 
-1. A progress bar under the input box while it works: the real step, then a loading-screen gag ("collecting skill points…").
+1. A progress band above the input box while it works: the five steps as dots on a line, the current one named, then what the run really did (skills found, questions asked, the skill picked) and a loading-screen gag ("collecting skill points…").
 2. Up to 3 quick questions, only when it can't guess.
 3. The prompt, one line on what it will do, and the assumptions it made. After an update, one line on what changed. On the first run, an offer to run the setup.
 4. A menu:
@@ -52,6 +52,6 @@ After each prompt, skill-issue notes what you picked and what you corrected in a
 | [skills/skills/](../skills/skills/) | `/skill-issue:skills`: the skill check-up |
 | [skills/skills/session-tools.md](../skills/skills/session-tools.md) | When a session tool is offered, how it is installed, and the 7-day check |
 | [skills/skills/signals.sh](../skills/skills/signals.sh) | Counts from your local transcripts for that check, never their text |
-| [hooks/register.ts](../hooks/register.ts) | Registers the tools that draw the progress bar and put the prompt in the input box; the first progress call also reports an update or a first run |
+| [hooks/register.tsx](../hooks/register.tsx) | Registers the tools that draw the progress bar and put the prompt in the input box; the first progress call also reports an update or a first run |
 
 Each run reads only the files for its target and type, and greps the catalog for its type, to keep the token cost low. Copies of the notes and catalog in the plugin data folder override the shipped ones.

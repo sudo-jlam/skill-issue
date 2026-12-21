@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
+### Added
+
+- A progress band above the prompt box during `/prompt`: the 5 steps as dots on a line (Context, Questions, Draft, Deliver, Learn), the link into the current step filling in 240 ms, the step name and count. Its second line says what the step does ("writing the prompt"), then what the run really did: the target and type of the prompt, the files read, the skills found on skills.sh or "catalog only", the questions asked, the skill it uses (`grilling +2` when it used three), and one of 30 gags when there is room. The hook counts these itself; only the target costs the model a few tokens.
+- Tests for the search backend (`node --test backend/test-search.ts`, a fake skills.sh), run in CI with `scripts/test-signals.sh`.
+
+### Changed
+
+- `/prompt` has 5 steps: Learn is the fifth.
+- The skill search asks for 2 or 3 English keywords, and when a longer need finds nothing that passes the audits, the backend retries with its first two words, then its last two: 0 empty results on 25 test needs, from 7.
+- Plugin tools, Agent and data-folder writes go as plain tool calls, so auto mode no longer refuses them.
+
+### Fixed
+
+- The search backend no longer fails with 502 when skills.sh returns `files` or `audits` as null.
+- The search backend answers 400 to any query parameter other than one `q`, so a request cannot skip the CDN cache and reach skills.sh each time.
+- `signals.sh` skips a transcript line that does not parse (a last line cut by a crash) instead of losing every signal.
+- `eval-numbers.sh` gives a case with no trace a "no trace" row and goes on, so the table and the cleanup reach every case.
+
 ## [0.6.1] - 2026-12-20
 
 ### Changed

@@ -10,10 +10,11 @@ root="${SIGNALS_PROJECTS:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects}"
 files=() # no mapfile: macOS ships bash 3.2
 while IFS= read -r f; do files+=("$f"); done < <(find "$root" -mindepth 2 -maxdepth 2 -name '*.jsonl' -newermt "$from" 2>/dev/null)
 if [ "${#files[@]}" -eq 0 ]; then echo "sessions=0"; exit 0; fi
-jq -nr --arg from "$from" --arg to "$to" '
+# -R reads raw lines and fromjson? skips one that does not parse, such as a last line cut by a crash
+jq -nrR --arg from "$from" --arg to "$to" '
   def userText: .type == "user" and (.message.content | type) == "string" and (.isMeta | not)
     and (.message.content | startswith("<") | not);
-  reduce (inputs | select((.timestamp // "") >= $from and (.timestamp // "") < $to)) as $e (
+  reduce (inputs | fromjson? | select((.timestamp // "") >= $from and (.timestamp // "") < $to)) as $e (
     {s: {}, tr: 0, big: 0, rep: 0, repc: 0, comp: 0, long: 0, ed: 0, edl: 0};
     .s[$e.sessionId // "?"] = 1
     | if $e.type == "system" and $e.subtype == "compact_boundary" then .comp += 1 else . end

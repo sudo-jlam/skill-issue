@@ -20,11 +20,11 @@ If the request is empty, ask what the prompt is for.
 - Refresh notes: ${user_config.refresh_docs}
 - Skill search: ${user_config.skill_search}
 
-The user waits while this runs: aim for the first question within 15 seconds and the prompt within a minute. Send independent tool calls together in one message.
+The user waits while this runs: aim for the first question within 15 seconds and the prompt within a minute. Send independent tool calls together in one message. Plugin tools (`mcp__skill-issue__*`), Agent, and any write under the plugin data folder go as plain tool calls with every value written out (paths resolved), never built by code or mixed into a script with other steps: auto mode refuses them otherwise.
 
 ## Progress
 
-Start each of the 4 steps with a call to `mcp__skill-issue__progress` (step, total 4, a label of one to three English words whatever the reply language, such as "Context", "Questions", "Draft", "Deliver"; at step 1 also `state: true`), in the same message as that step's other tool calls. When the tool is not available, skip it.
+Start each of the 5 steps with a call to `mcp__skill-issue__progress` (step, total 5, a label of one to three English words whatever the reply language: "Context", "Questions", "Draft", "Deliver", "Learn"; at step 1 also `state: true`; from step 3 on, once the skill is picked, also `skill: <its name>` and `target: "<target> · <type>"`, such as "Claude Code · ship"), in the same message as that step's other tool calls. Steps 1 to 4 are the sections below; step 5 is the learning step after the menu answer. When the tool is not available, skip it.
 
 ## 1. Context
 
@@ -37,12 +37,12 @@ In one message, read in parallel:
 - the target file and the one or two type files that fit (tables below)
 - [learning.md](learning.md)
 - the catalog lines for the type: Grep `#<type>` in `${CLAUDE_PLUGIN_DATA}/catalog.md` when it exists, else in `${CLAUDE_SKILL_DIR}/catalog.md`, never the whole file
-- unless Skill search is false: `mcp__skill-issue__search` with the need in 3 to 6 English words, named the way a skill author would ("fix layout shift", not "my page jumps around"), since the search matches skill descriptions; never the request text, paths or names
+- unless Skill search is false: `mcp__skill-issue__search` with the need in 2 or 3 English keywords, named the way a skill author would ("fix layout shift", not "my page jumps around"), since the search matches skill descriptions; never the request text, paths or names
 - files the request or the conversation names, and memory notes about the subject
 
 Read files only to name things in the prompt: paths, config files, earlier decisions. Finding the cause or the answer (logs, process lists, commands that inspect the system, web searches) is the job of the AI that receives the prompt; the prompt tells it where to look.
 
-When Refresh notes is true, check the data-folder copies: notes missing or older than 14 days; the catalog read in step 1 (data copy, else the shipped one) older than 30 days by its `updated:` line. For whatever is stale, start one background subagent (Agent, run_in_background: true) and carry on without waiting. Make that call on its own, every value written out in full (paths resolved, no variables or string building), since auto mode refuses anything else; if it is refused, skip the refresh. Its brief: "Follow ${CLAUDE_SKILL_DIR}/notes-refresh.md for <vendor>, writing ${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md", and/or "Follow ${CLAUDE_SKILL_DIR}/catalog-refresh.md, writing ${CLAUDE_PLUGIN_DATA}/catalog.md".
+When Refresh notes is true, check the data-folder copies: notes missing or older than 14 days; the catalog read in step 1 (data copy, else the shipped one) older than 30 days by its `updated:` line. For whatever is stale, start one background subagent (Agent, run_in_background: true) and carry on without waiting. If it is refused, skip the refresh. Its brief: "Follow ${CLAUDE_SKILL_DIR}/notes-refresh.md for <vendor>, writing ${CLAUDE_PLUGIN_DATA}/notes/<vendor>.md", and/or "Follow ${CLAUDE_SKILL_DIR}/catalog-refresh.md, writing ${CLAUDE_PLUGIN_DATA}/catalog.md".
 
 Read through typos, abbreviations and screenshots to the intent. When the request is itself a prompt the user wrote, the job is to improve it: keep its intent and what already works. Done when: you can state the intent in one sentence.
 

@@ -13,6 +13,8 @@ echo "| Case | Score | Time to the prompt | Input tokens | Output tokens | USD |
 echo "|---|---|---|---|---|---|"
 jq -r '.cases[] | [.name, ((.arms.with[0].score * 100 | round | tostring) + "%"), .arms.with[0].tracePath] | @tsv' "$out/result.json" |
   while IFS=$'\t' read -r name score trace; do
+    # A case that crashed has no trace: say so and go on, so the table and the cleanup reach every case.
+    [ -f "$trace" ] || { echo "| $name | $score | no trace | | | |"; continue; }
     jq -r --arg n "$name" --arg s "$score" 'select(.type == "result") |
       "| \($n) | \($s) | \(.duration_ms / 100 | round / 10) s | \([.modelUsage[] | .inputTokens + .cacheReadInputTokens + .cacheCreationInputTokens] | add) | \([.modelUsage[] | .outputTokens] | add) | \(.total_cost_usd * 1000 | round / 1000) |"' "$trace"
     # The kept run folder is sealed (mode 000); open it, then delete it once its numbers are printed.

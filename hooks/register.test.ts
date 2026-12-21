@@ -1,5 +1,13 @@
 import { expect, test } from 'claude-code/testing'
-import { GAGS, SEARCH_URL, UNAVAILABLE, news } from './register'
+import { GAGS, SEARCH_URL, UNAVAILABLE, doing, facts, lineTwo, news, short, track } from './register'
+
+// the band above the prompt box, as the engine asks for it
+const BAND = {
+  plugin: 'skill-issue',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 4, bodyColumns: 80, scroll: { offset: 0, bodyRows: 4 }, view: {} },
+} as const
 
 test('the update line takes the first sentence of the version first entry', async () => {
   const log = '## [0.6.0] - 2026-12-21\n\n### Added\n\n- Session tools. More text.\n- Other.\n\n## [0.5.1]\n\n- Old.\n'
@@ -8,24 +16,119 @@ test('the update line takes the first sentence of the version first entry', asyn
   expect(await news(Promise.reject(new Error('ENOENT')), '0.6.0')).toBe('Updated to 0.6.0.')
 })
 
-test('a progress call draws the bar without asking', async ($, on) => {
-  const lines: (string | undefined)[] = []
-  on('ui.status', (_, e) => {
-    lines.push(e.text)
-    return { value: undefined }
-  })
-  on('tool.register', (_, e) => ({ value: { tool: `mcp__skill-issue__${e.name}` } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
+const text = (step: number, total: number, fill: number) => track(step, total, fill).parts.map(p => p.text).join('')
 
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 2, total: 4, label: 'Questions' })
-  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 9, total: 4, label: 'Ready' })
+test('the track puts the steps as dots on a line, the link into the current step filling', () => {
+  expect(text(2, 5, 1)).toBe('✓━━━●───○───○───○')
+  expect(text(2, 5, 0)).toBe('✓───●───○───○───○')
+  expect(text(5, 5, 1)).toBe('✓━━━✓━━━✓━━━✓━━━●')
+})
 
-  expect(lines.map(l => l?.replace(/ · [^·]+…$/, ''))).toEqual(['▰▰▱▱ Questions', '▰▰▰▰ Ready'])
-  // each line ends with a gag, a different one per step
-  const gags = lines.map(l => l?.match(/ · ([^·]+)…$/)?.[1])
-  expect(gags.every(g => GAGS.includes(g ?? ''))).toBe(true)
-  expect(gags[0]).not.toBe(gags[1])
+test('a track with bad numbers is clamped to a valid one', () => {
+  expect(text(0, 0, 1)).toBe('●')
+  expect(track(20, 20, 1).n).toBe(9)
+  expect(text(9, 4, 1)).toBe('✓━━━✓━━━✓━━━●')
+})
+
+test('the facts line holds only what the run did', () => {
+  expect(facts({ questions: 2, skills: 3 })).toBe('3 skills on skills.sh · 2 questions')
+  expect(facts({ questions: 1, skills: -1 })).toBe('catalog only · 1 question')
+  expect(facts({ questions: 0 })).toBe('')
+})
+
+const INFO = '3 skills on skills.sh · 2 questions'
+const GAG = 'speedrunning the questions'
+const plain = (segs: { text: string }[]) => segs.map(s => s.text).join('')
+
+test('a plugin prefix is dropped and a long name is cut with an ellipsis', () => {
+  expect(short('mattpocock-skills:tdd')).toBe('tdd')
+  expect(short('a-very-long-skill-name-here')).toBe('a-very-long-s…')
+})
+
+test('line 2 names the first skill used and counts the rest, and shows nothing for none', () => {
+  expect(plain(lineTwo(INFO, [], GAG, 120))).toBe('  ' + INFO + ' · ' + GAG + '…')
+  expect(plain(lineTwo(INFO, ['grilling'], GAG, 120))).toBe('  ' + INFO + ' · grilling · ' + GAG + '…')
+  expect(plain(lineTwo(INFO, ['grilling', 'x:tdd', 'research'], GAG, 120))).toBe('  ' + INFO + ' · grilling +2 · ' + GAG + '…')
+})
+
+test('line 2 fits 60, 80 and 120 columns: the gag goes first, then the facts are cut', () => {
+  for (const width of [60, 80, 120]) {
+    for (const count of [0, 1, 3, 6]) {
+      const used = ['grilling', 'tdd', 'plugin-authoring', 'better-ui', 'research', 'a-very-long-skill-name-here'].slice(0, count)
+      expect(plain(lineTwo(INFO, used, GAG, width)).length).toBeLessThanOrEqual(width - 3)
+    }
+  }
+  expect(plain(lineTwo(INFO, ['grilling'], GAG, 60))).toBe('  ' + INFO + ' · grilling')
+})
+
+test('a Skill call is named on the band, once, with the prefix dropped', async ($, on) => {
+  on('tool.call', () => ({ result: {} }))
+  await boot($, on)
+
+  await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:grilling' })
+  await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:grilling' })
+  await $.tool.call({ tool: 'Skill', skill: 'plugin-authoring' })
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 3, total: 5, label: 'Draft' })
+
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /grilling/ }))?.text).toBe('grilling')
+  expect((await ui.find({ type: 'Text', text: /\+1/ }))?.text).toBe(' +1')
+  await ui.unmount()
+})
+
+test('a skill loaded by its full name and named bare by progress counts once', async ($, on) => {
+  on('tool.call', () => ({ result: {} }))
+  await boot($, on)
+
+  await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:grilling' })
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 3, total: 5, label: 'Draft', skill: 'grilling' })
+
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /grilling/ }))?.text).toBe('grilling')
+  expect(await ui.find({ type: 'Text', text: /\+1/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('line 2 says what the step does, then the target, the files read and the rest', () => {
+  expect(doing('Context')).toBe('reading your profile and notes')
+  expect(doing('Draft')).toBe('writing the prompt')
+  expect(doing('Something else')).toBe('')
+  expect(facts({ questions: 1, skills: 3, files: 6, target: 'Claude Code · ship' })).toBe('Claude Code · ship · 6 files read · 3 skills on skills.sh · 1 question')
+  expect(facts({ questions: 0, files: 1 })).toBe('1 file read')
+})
+
+test('there are many gags, all different', () => {
+  expect(GAGS.length).toBeGreaterThanOrEqual(30)
+  expect(new Set(GAGS).size).toBe(GAGS.length)
+})
+
+test('the band counts the files read and shows the target the progress call names', async ($, on) => {
+  on('tool.call', () => ({ result: {} }))
+  await boot($, on)
+
+  await $.tool.call({ tool: 'Read', file_path: '/a' })
+  await $.tool.call({ tool: 'Read', file_path: '/b' })
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 3, total: 5, label: 'Draft', target: 'Claude Code · ship' })
+
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /writing the prompt · Claude Code · ship · 2 files read/ })).toBeDefined()
+  await ui.unmount()
+})
+
+const Q = { question: 'Which?', header: 'Pick', multiSelect: false, options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }
+
+test('the What now menu at Deliver is not counted as a question', async ($, on) => {
+  on('tool.call', () => ({ result: {} }))
+  await boot($, on)
+
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 2, total: 5, label: 'Questions' })
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [Q, Q] })
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 4, total: 5, label: 'Deliver' })
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [Q] })
+
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /2 questions/ })).toBeDefined()
+  await ui.unmount()
 })
 
 test('a fill call puts the prompt in the box', async ($, on) => {
@@ -34,7 +137,7 @@ test('a fill call puts the prompt in the box', async ($, on) => {
     filled.push(e.text)
     return { isFilled: true }
   })
-  on('tool.register', (_, e) => ({ value: { tool: `mcp__skill-issue__${e.name}` } }))
+  on('tool.register', (_, e) => ({ value: { tool: 'mcp__skill-issue__' + e.name } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -50,33 +153,23 @@ const boot = async ($: any, on: any, isInteractive = true) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive })
 }
 
-test('a progress call with bad numbers is clamped to a valid bar', async ($, on) => {
-  const lines: (string | undefined)[] = []
-  on('ui.status', (_, e) => {
-    lines.push(e.text)
-    return { value: undefined }
-  })
+test('a progress call draws the band without asking, the step and the skill named', async ($, on) => {
   await boot($, on)
 
-  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 0, total: 0, label: 'Zero' })
-  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 20, total: 20, label: 'Huge' })
+  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 3, total: 5, label: 'Draft', skill: 'grilling' }))
+  expect(out).toContain('shown')
 
-  const bars = lines.map(l => l?.replace(/ · [^·]+…$/, ''))
-  expect(bars).toEqual(['▰ Zero', '▰▰▰▰▰▰▰▰▰ Huge'])
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /Draft/ }))?.text).toContain('Draft')
+  expect((await ui.find({ type: 'Text', text: /3\/5/ }))?.text).toContain('3/5')
+  expect((await ui.find({ type: 'Text', text: /grilling/ }))?.text).toContain('grilling')
+  await ui.unmount()
 })
 
-test('a progress call still draws in a non-interactive run', async ($, on) => {
-  const lines: (string | undefined)[] = []
-  on('ui.status', (_, e) => {
-    lines.push(e.text)
-    return { value: undefined }
-  })
+test('a progress call still answers in a non-interactive run', async ($, on) => {
   await boot($, on, false)
-
-  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context' })
-
-  expect(lines).toHaveLength(1)
-  expect(lines[0]).toContain('▰▱▱▱ Context')
+  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 5, label: 'Context' }))
+  expect(out).toContain('shown')
 })
 
 // step 1 reads the data folder: seed it, a missing file throws like the host
@@ -91,7 +184,7 @@ const seed = (on: any, files: Record<string, string>) => {
   })
 }
 const step1 = async ($: any) =>
-  JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context', state: true }))
+  JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 5, label: 'Context', state: true }))
 
 test('step 1 reports an update, and no first run once set up', async ($, on) => {
   seed(on, { '.version': '0.5.1\n', 'profile.md': '# me' })
@@ -122,7 +215,7 @@ test('step 1 says nothing more when the version matches and the tip was shown', 
 test('step 1 without state: true, as other skills call it, gets no note', async ($, on) => {
   seed(on, {})
   await boot($, on, false)
-  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 4, label: 'Context' }))
+  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 5, label: 'Context' }))
   expect(out).not.toMatch(/Updated|First run|No .version/)
 })
 
@@ -159,19 +252,16 @@ test('a fill that throws falls back to copy instead of failing the run', async (
   expect(JSON.stringify(out)).toContain('not filled: copy it instead')
 })
 
-test('the status line is cleared when the turn completes', async ($, on) => {
-  const lines: (string | undefined)[] = []
-  on('ui.status', (_, e) => {
-    lines.push(e.text)
-    return { value: undefined }
-  })
+test('the band goes away when the turn completes', async ($, on) => {
   on('turn.complete', () => ({ text: 'Done.' }))
   await boot($, on)
 
   await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 2, label: 'Context' })
   await $.turn.complete({ answer: 'Done.', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' })
 
-  expect(lines.at(-1)).toBeUndefined()
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /Context/ })).toBeFalsy()
+  await ui.unmount()
 })
 
 // an in-memory $.store, since the test engine has none
@@ -194,7 +284,7 @@ test('a search asks the backend once, then answers from the cache', async ($, on
   memoryStore(on)
   on('http.fetch', (_, e) => {
     urls.push(e.url)
-    return { value: { status: 200, ok: true, headers: {}, text: '{"skills":[]}' } }
+    return { value: { status: 200, ok: true, headers: {}, text: '{"skills":[{"id":"a/b/c"}]}' } }
   })
   await boot($, on)
 
@@ -204,6 +294,12 @@ test('a search asks the backend once, then answers from the cache', async ($, on
   expect(urls).toEqual([SEARCH_URL + '?q=writing%20release%20notes'])
   expect(JSON.stringify(first)).toContain('skills')
   expect(JSON.stringify(second)).toContain('skills')
+
+  // the band counts what the search found
+  await $.tool.call({ tool: 'mcp__skill-issue__progress', step: 1, total: 5, label: 'Context' })
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /skills\.sh/ }))?.text).toContain('1 skill on skills.sh')
+  await ui.unmount()
 })
 
 test('a search the backend refuses falls back to the catalog', async ($, on) => {
