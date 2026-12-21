@@ -30,7 +30,7 @@ claude plugin marketplace update skill-issue
 claude plugin update skill-issue@skill-issue
 ```
 
-Then restart Claude Code. To update at each start without these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it. Your settings, profile and learned answers are kept.
+Then run `/reload-plugins` or restart Claude Code. To skip these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it: Claude Code checks for a new version in the background and loads it at the next start or `/reload-plugins`. Your settings, profile and learned answers are kept.
 
 ## Quick start
 
