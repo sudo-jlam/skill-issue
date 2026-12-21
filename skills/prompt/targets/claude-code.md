@@ -13,6 +13,7 @@ Native features (plan mode, subagents, worktrees, /code-review, /run and others)
 
 Extras, added when they fit:
 
+- questions: always, unless the user asks otherwise. Adds "Ask any question you have with the AskUserQuestion tool, 2 to 4 options each, the recommended one first; plain text only if I ask for it." Interactive questions answer in one click and keep the run moving.
 - check loop: a pass/fail check exists (tests, build, lint, screenshot). Adds "run X and fix until it passes".
 - `/goal <condition>`: a long run nobody watches.
 - loop: several steps run unattended, see types/loop.md.
