@@ -4,7 +4,7 @@
 # Each run loads this repo with --plugin-dir and none of your installed plugins (--setting-sources project), so its
 # data folder is a throwaway one (<config>/plugins/data/skill-issue-inline), never your own. A fake `claude` first on
 # PATH answers `plugin list` and `plugin details` from fixtures and refuses everything else, so nothing gets installed;
-# no Write or Edit is allowed. Each run is capped at $0.80; the five cost about $0.75 on Sonnet.
+# no Write or Edit is allowed. Each run is capped at $0.80; the five cost about $1.70 on Sonnet.
 # Usage: scripts/fixture-runs.sh [first-run|update|hooks-off|setup-installed|skills-keep ...]   (GNU date)
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"

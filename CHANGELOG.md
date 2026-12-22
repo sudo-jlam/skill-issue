@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Buttons under the prompt instead of a menu: Here, New session, Copy, Improve and Install. The prompt always shows, is saved in the plugin data folder, and nothing is typed twice. Here puts the prompt in the input box and takes the work of `/prompt` out of the conversation. New session opens a terminal, or a herdr tab, at the effort and model the prompt asks for.
+- A prompt changed in the next message ("make it shorter") gets its buttons too.
+- A path of skills for an app or a big feature: the prompt gives the first command and the reply the ones after it, by the size of the work ([docs/use-cases.md](docs/use-cases.md)).
+- A target file for Codex, and eval cases for ChatGPT, Codex, Gemini, the Claude API and claude.ai.
+- A question or a doubt gets its answer first, and a prompt only when work is left.
+- [docs/guide.md](docs/guide.md): using Claude well, with sources.
+- `scripts/check-audits.mjs` compares the catalog's audit verdicts with skills.sh.
+
+### Changed
+
+- `/prompt` takes about 17 seconds instead of 26 and costs a third less, for the same score or better: the plugin loads the profile, the notes and the target itself, one `load` call brings the rest, and Sonnet runs at low effort ([docs/evals.md](docs/evals.md)).
+- Past 100,000 tokens with a warm cache, `/prompt` stays on the session's model, since a switch reads the whole conversation again.
+- Notes for the current Claude, OpenAI and Gemini models.
+- Skills are offered only for prompts that run where the skill installs, and the reply shows the install command.
+- Prompts ask for restricted actions before any work, keep reports out of temporary folders, use one GitHub token per command and open the final report with a verdict.
+- Setup asks people who do not code no developer questions, and the README explains the install for them.
+- `/skill-issue:skills` shows what a session tool costs and saves instead of a before and after count, and counts the skills subagents use.
+
+### Removed
+
+- Guessed habits and the run log in `learned.md`. The rules your corrections leave stay.
+
+### Fixed
+
+- The prompt could stay hidden behind the menu.
+- Seven audit verdicts in the catalog were out of date, two of them now Fail.
+- The search never sends a path, an address or a long request, and turning it off removes the tool.
+- The search backend answers an error when skills.sh is over its quota, and marks an incomplete answer so it is not kept a day (needs a deploy).
+- A compaction no longer brings back the text of a finished `/prompt`.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

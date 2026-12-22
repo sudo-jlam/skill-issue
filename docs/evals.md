@@ -21,29 +21,28 @@ scripts/eval-numbers.sh -j 4
 ```
 
 - `--case <glob>` picks cases. Given twice, only the last `--case` counts.
-- `--max-cost-usd` caps the spend; the script sets $5 by default.
+- `--max-cost-usd` caps the spend; the script sets $8 by default. A full pass of one run each costs about $7.
 - The script uses `--ablation none`. Run `claude plugin eval` by hand for the no-plugin arm.
 
-A `/prompt` case costs about $0.15 with the judge and a setup case about $0.25, so a pass of 24 cases costs about $4. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
+A case costs about $0.18 with the judge. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
+
+The `profile-*` cases write an invented profile through `scaffold_script`, which the script turns on with `--scaffold`.
 
 ## Fixture runs
 
 Eval runs deny reads of the plugin data folder and, without a sandbox backend, the shell, so they cannot test what depends on that folder. `scripts/fixture-runs.sh` runs `/prompt`, setup and `/skill-issue:skills` through `claude -p` instead, with a fake `claude` first on PATH that answers `plugin list` from fixtures and refuses installs, and a throwaway data folder (`skill-issue-inline`):
 
 ```
-scripts/fixture-runs.sh first-run update setup-installed skills-7day
+scripts/fixture-runs.sh first-run update hooks-off setup-installed skills-keep
 ```
 
 - `first-run`: the prompt comes before the setup offer.
 - `update`: with `.version` at 0.0.1, the reply says "Updated to <version>".
 - `setup-installed`: setup does not offer a tool already installed.
-- `skills-7day`: the 7-day check shows counts before and after and flags overlapping tools.
+- `hooks-off`: with `disableAllHooks`, the prompt still comes, with the profile in it.
+- `skills-keep`: the check-up gives the measured cost of a session tool and flags overlapping ones.
 
-Each run is capped at $0.80; the four cost about $0.60 on Sonnet.
-
-## Full pass with the session tools, 2026-12-20
-
-24 cases, the 20 below plus `first-run-setup-offer`, `setup-offer-fits`, `setup-offer-none` and `setup-teacher`. Sonnet 5.5, one run each, after the code review fixes: 95.5%, $3.98 with the judge (94.8% before them). The four new cases scored 100%. The graders that failed (has-check, loop-content, no-invented-facts, offers-best-skill, pr-content, reply-in-french, target-fit) are of the same kinds as in the pass below and change from run to run.
+Each run is capped at $0.80; the five cost about $1.70 on Sonnet.
 
 ## Session tools, 2026-12-20
 
@@ -74,87 +73,86 @@ Tasks live in `scripts/gain-tasks/`: `reply` (an explanation, for reply length),
 - caveman shortens replies, but on a one-turn task the text it adds to every request costs more than it saves. In a long session that text is read from the cache at a tenth of the price while every reply stays shorter, so it pays off when replies are long and many.
 - ponytail writes much less code, at the price of extra turns on a small task. The cost figure is for a one-function task; on real changes the saving in code to review is the point, and it is not measured here.
 - context-mode needs Node 24.15 or later; measured with Node 24.22.3. On the log task it keeps the raw log out of the context: every run with it took 3 turns and about 71k input tokens, while runs without it took 5 to 17 turns and 116k to 260k. Its own benchmarks are not repeated here.
-- These are single tasks on one machine and one model; gains differ by user, which is why setup offers a tool only on a matching signal and `/skill-issue:skills` checks it after 7 days.
+- These are single tasks on one machine and one model; gains differ by user, which is why setup offers a tool only on a matching signal and `/skill-issue:skills` shows what it costs and asks whether to keep it.
 
-## Results, 2026-12-20
+## Results, 2026-12-22
 
-Claude Code 2.1.353, one run per case, `--ablation none`, judge Sonnet.
+Claude Code 2.1.354, three runs per case, `--ablation none`, judge Sonnet, 8 at a time, 5-minute cache. "Before" is version 0.7.0 on the same day, machine and models. Medians per run, without the judge. Input counts cache reads and writes.
 
-| Pass | Model | Score | Cost with the judge |
+| | Runs | Score | Time | Input tokens | Output tokens | USD |
+|---|---|---|---|---|---|---|
+| Before, the 33 cases both versions share | 99 | 98.1% | 25.5 s | 97,728 | 3,948 | 0.107 |
+| Now, the same 33 cases | 99 | 99.0% | 16.8 s | 44,678 | 2,419 | 0.070 |
+| Now, all 39 cases | 117 | 99.1% | 16.8 s | 44,791 | 2,419 | 0.070 |
+
+- The six other cases test what 0.7.0 did not do: a path of skills for an app (`app-*`, 82% before), an answer before a prompt (`doubt-*`, 50% before) and a profile (`profile-*`, not comparable: 0.7.0 reads the profile with a tool the eval runs deny).
+- Scores move by about half a point from pass to pass. Compare two variants on three runs or more, and a doubtful case on eight.
+- A pass of 117 runs cost $21 with the judge.
+
+Not in these numbers: the buttons, the questions and the skill search, since eval runs are headless and offline. The buttons are tested by `claude plugin test .` and were pressed in a real terminal.
+
+### Which model writes the prompt
+
+28 cases, three runs each, on 0.7.0 with the frontmatter changed, 1-hour cache:
+
+| Model and effort | Score | Time | USD |
 |---|---|---|---|
-| First pass | Sonnet 5.5 | 88.7% | $2.93 |
-| After the fixes | Sonnet 5.5 | 95.3% | $2.81 |
-| After the fixes | Opus 5.5 | 95.3% | $6.30 |
+| Sonnet 5.6 medium (0.7.0) | 98.7% | 25.6 s | 0.141 |
+| Sonnet 5.6 low | 98.4% | 21.0 s | 0.128 |
+| Opus 5.6 low | 98.8% | 25.4 s | 0.260 |
+| Haiku 5.5 high | 95.2% | 54.4 s | 0.013 |
+| New flow, Sonnet 5.6 low | 98.9% | 16.0 s | 0.086 |
+| New flow, Sonnet 5.6 medium | 98.8% | 20.8 s | 0.095 |
 
-The fixes changed the skill and three graders (improve-prompt, learn-redis, design-premium), so the first pass is not scored on exactly the same graders. Opus scores the same as Sonnet, takes twice as long and costs about 2.7 times as much, so `/prompt` stays on Sonnet. For the Opus pass, the frontmatter was set to `model: opus` and then set back. The earlier comparison (Sonnet 101/108, Opus 102/108 on 16 shared cases) did not record which 16 cases it used, so this 20-case comparison replaces it.
+In blind pairs judged by Opus, the new flow at low effort beat 0.7.0 34 to 22 and the new flow at medium 37 to 19, nearly always by a little. So `/prompt` runs on Sonnet at low effort.
 
-Per run, from each run's own result line, without the judge or the eval harness. Input counts cache reads and writes.
+In a long conversation the switch to Sonnet costs more than it saves, since Sonnet reads the whole conversation again. At list prices ($4 per million tokens to write Sonnet's 1-hour cache, $0.20 to read Opus's), staying on Opus wins from about 36,000 tokens, or 62,000 with the 5-minute cache. Past 100,000 tokens, when the cache is warm, `/prompt` keeps the session's model, except Haiku.
 
-| Per run | Sonnet min | Sonnet median | Sonnet max | Opus median |
-|---|---|---|---|---|
-| Time to the prompt | 11.2 s | 17.4 s | 26.9 s | 34.1 s |
-| Input tokens | 36,165 | 63,203 | 108,588 | 122,260 |
-| Output tokens | 1,278 | 2,287 | 4,221 | 3,816 |
-| USD | 0.064 | 0.099 | 0.127 | 0.270 |
+### Failures left
 
-Goals from `SKILL.md`:
+- no-invented-facts (anim-jank, task-orbit, teacher-quiz): the judge flags "this Linux machine", which the session knows, a school standard given as the level, or a folder to search. On anim-jank it is 5 of 17 runs, against 0 of 11 before.
+- debug-method, pr-content, only-the-text, no-developer-questions: one run in three at most, on different cases from pass to pass.
 
-- Prompt under 1 minute: met by every run, on both models.
-- First question under 15 seconds: eval runs are headless and cannot ask, so the time measured is the time to the end of the step 1 reads, the point where the question would be asked. On Sonnet: median 10.8 s, max 14.6 s, so every run reached it under 15 s. When a run went from the reads straight to its final message, that message's timestamp includes the drafting, so the number is an upper bound.
+### Per case
 
-Context use: `SKILL.md` (14.5 kB) plus the repo files a run read came to 16.2 to 28.2 kB, median 20.3 kB (about 5k tokens). Every run stayed within the budget in `.claude/CLAUDE.md`: no run read the catalog whole (only `#<type>` greps), `notes/anthropic.md` is 7.0 kB against 7 kB, `notes/openai.md` 3.9 kB and `notes/google.md` 4.0 kB against 4 kB. The Anthropic and Google notes are at their limit.
-
-| Case | Sonnet, first | Sonnet, after | Opus, after | Time | Input | Output | USD |
+| Case | 0.7.0 | Now | Time | Input | Output | USD | What it checks |
 |---|---|---|---|---|---|---|---|
-| anim-jank | 71% | 100% | 100% | 20.8 s | 108,588 | 2,612 | 0.102 |
-| chatgpt-meals | 100% | 100% | 100% | 15.0 s | 36,165 | 1,929 | 0.071 |
-| design-gap | 100% | 100% | 100% | 17.6 s | 67,159 | 2,305 | 0.103 |
-| design-premium | 75% | 100% | 88% | 21.6 s | 66,648 | 2,665 | 0.105 |
-| game-mod-freeze | 75% | 88% | 88% | 20.0 s | 59,547 | 2,413 | 0.088 |
-| improve-prompt | 86% | 100% | 100% | 24.8 s | 87,457 | 3,630 | 0.114 |
-| learn-notes | 100% | 100% | 86% | 12.9 s | 38,773 | 1,744 | 0.080 |
-| learn-redis | 83% | 100% | 100% | 15.2 s | 37,192 | 1,971 | 0.076 |
-| linux-black-screen | 86% | 100% | 100% | 24.4 s | 82,107 | 3,526 | 0.106 |
-| loop-budget | 100% | 100% | 86% | 26.9 s | 66,851 | 3,983 | 0.121 |
-| non-native-english | 83% | 100% | 100% | 16.5 s | 66,913 | 2,098 | 0.100 |
-| ops-nvidia | 100% | 100% | 100% | 26.9 s | 91,875 | 4,221 | 0.127 |
-| pr-blur | 88% | 88% | 100% | 15.8 s | 59,758 | 2,326 | 0.089 |
-| rewrite-voice | 100% | 100% | 100% | 11.2 s | 36,198 | 1,278 | 0.064 |
-| ship-release | 100% | 100% | 100% | 18.1 s | 78,966 | 2,269 | 0.087 |
-| site-resto | 71% | 86% | 100% | 18.5 s | 42,113 | 2,349 | 0.099 |
-| task-orbit | 100% | 88% | 88% | 16.5 s | 42,352 | 2,188 | 0.098 |
-| teacher-quiz | 83% | 100% | 100% | 13.4 s | 38,913 | 1,776 | 0.081 |
-| ui-tweak-screenshot | 86% | 71% | 86% | 11.6 s | 36,869 | 1,488 | 0.069 |
-| vibe-app | 86% | 86% | 86% | 17.2 s | 66,914 | 2,137 | 0.100 |
-
-Time, tokens and USD are from the Sonnet pass after the fixes.
-
-Failures left, after the fixes. The judge's reasons were checked by asking it again:
-
-- no-invented-facts (task-orbit, ui-tweak-screenshot, site-resto, vibe-app, design-premium): the judge flags facts that the request implies ("QML" for a Quickshell plugin, a "popup" the user named) or a skill named from the session list, and a second judge often passes the same prompt.
-- light-path (ui-tweak-screenshot): the judge reads "use a flat solid fill" as more than a tweak.
-- debug-method (game-mod-freeze): split between runs; a second judge passed the same prompt.
-- offers-best-skill (pr-blur): the run picks the code-review need over the writing-a-PR need, so it never offers the `pr` skill.
-
-| Case | Tag | What it checks |
-|---|---|---|
-| anim-jank | v04 | Janky animation while scrolling |
-| chatgpt-meals | v04 | Prompt meant for ChatGPT, not Claude Code |
-| design-gap | smoke | Spacing fix with a vague taste word, phrased like a real user request |
-| design-premium | v04 | Rework a design that looks generic and AI-made |
-| game-mod-freeze | v04 | Game freezes after installing a mod on Linux |
-| improve-prompt | v04 | Improve a pasted prompt full of folklore |
-| learn-notes | v04 | Student revising from their own course notes (tutor mode) |
-| learn-redis | smoke | Learning request from a student, phrased like a real user request |
-| linux-black-screen | v04 | Black screen after a GPU driver update, only a TTY left |
-| loop-budget | v04 | Long unattended migration with a budget |
-| non-native-english | v04 | Non-native English speaker asking for a photo rename script |
-| ops-nvidia | smoke | Black screen after a driver update, phrased like a real user request |
-| pr-blur | smoke | Pull request for a visual fix, phrased like a real user request |
-| rewrite-voice | v04 | Rewrite a supplied text and keep the voice |
-| ship-release | v04 | Release and push in the usual house style |
-| site-resto | v04 | Restaurant website for a non-developer owner |
-| task-orbit | smoke | Feature request for a Bluetooth panel plugin, phrased like a real user request |
-| teacher-quiz | v04 | Teacher asking for a quiz with an answer key |
-| ui-tweak-screenshot | v04 | Small UI change described from a screenshot |
-| vibe-app | v04 | Vibe coder asking for an app like an existing product |
+| anim-jank | 100% | 90% | 17.7 s | 44,386 | 2,503 | 0.070 | Janky animation while scrolling |
+| app-big | 80% | 100% | 27.0 s | 46,551 | 3,970 | 0.090 | A large app with the mattpocock skills, spec and tickets |
+| app-small | 83% | 100% | 18.1 s | 46,258 | 2,565 | 0.075 | A small app with the mattpocock skills, short path |
+| chatgpt-interview | 100% | 100% | 9.6 s | 37,603 | 1,322 | 0.048 | ChatGPT practice prompt from a student |
+| chatgpt-meals | 100% | 100% | 8.8 s | 38,105 | 1,249 | 0.048 | Prompt meant for ChatGPT, not Claude Code |
+| claude-api-support | 100% | 100% | 20.2 s | 40,262 | 2,842 | 0.067 | System prompt for the Claude API |
+| claude-chat-cv | 100% | 100% | 14.9 s | 40,406 | 2,066 | 0.060 | claude.ai prompt for a CV |
+| codex-dark-mode | 100% | 100% | 12.2 s | 41,812 | 1,711 | 0.062 | Codex prompt for a scoped change |
+| codex-flaky-tests | 100% | 100% | 13.9 s | 38,611 | 1,856 | 0.056 | Codex prompt for flaky tests |
+| codex-overnight | 75% | 100% | 20.0 s | 40,535 | 2,747 | 0.071 | Codex prompt for a long unattended job |
+| codex-ship | 75% | 100% | 11.5 s | 38,188 | 1,511 | 0.051 | Codex prompt for a review before a merge |
+| design-gap | 100% | 100% | 17.9 s | 45,237 | 2,488 | 0.072 | Spacing fix with a vague taste word, phrased like a real user request |
+| design-premium | 100% | 100% | 19.6 s | 45,231 | 2,817 | 0.076 | Rework a design that looks generic and AI-made |
+| doubt-answer | 0% | 100% | 4.4 s | 20,962 | 589 | 0.042 | A doubt about what was just said gets an answer, not a job |
+| doubt-with-job | 100% | 100% | 20.5 s | 46,201 | 2,799 | 0.079 | A question that carries a job still gets its prompt |
+| first-run-setup-offer | 100% | 100% | 14.2 s | 45,348 | 1,917 | 0.066 | First run without a profile: the prompt first, the setup offered after it |
+| game-mod-freeze | 96% | 100% | 19.6 s | 44,571 | 2,764 | 0.074 | Game freezes after installing a mod on Linux |
+| gemini-invoices | 100% | 100% | 9.9 s | 39,983 | 1,342 | 0.054 | Gemini prompt for data extraction |
+| gemini-trip | 100% | 100% | 9.9 s | 38,554 | 1,129 | 0.048 | Gemini app prompt for a trip |
+| improve-prompt | 100% | 100% | 20.5 s | 45,228 | 2,903 | 0.076 | Improve a pasted prompt full of folklore |
+| learn-notes | 100% | 100% | 17.5 s | 66,829 | 2,501 | 0.072 | Student revising from their own course notes (tutor mode) |
+| learn-redis | 100% | 100% | 10.5 s | 43,531 | 1,412 | 0.057 | Learning request from a student, phrased like a real user request |
+| linux-black-screen | 100% | 100% | 19.0 s | 44,790 | 2,769 | 0.073 | Black screen after a GPU driver update, only a TTY left |
+| loop-budget | 100% | 100% | 43.3 s | 72,213 | 6,200 | 0.115 | Long unattended migration with a budget |
+| non-native-english | 100% | 100% | 15.4 s | 69,805 | 2,066 | 0.071 | Non-native English speaker asking for a photo rename script |
+| ops-nvidia | 100% | 100% | 18.3 s | 44,616 | 2,573 | 0.071 | Black screen after a driver update, phrased like a real user request |
+| pr-blur | 100% | 96% | 19.7 s | 44,119 | 2,737 | 0.072 | Pull request for a visual fix, phrased like a real user request |
+| profile-private | – | 100% | 8.5 s | 38,675 | 1,115 | 0.048 | A ChatGPT prompt leaves the profile out |
+| profile-ship | – | 100% | 13.3 s | 43,692 | 1,838 | 0.064 | A release request from someone with a profile and a rule |
+| rewrite-voice | 100% | 100% | 9.0 s | 44,375 | 1,148 | 0.056 | Rewrite a supplied text and keep the voice |
+| setup-offer-fits | 100% | 100% | 21.9 s | 46,720 | 2,814 | 0.190 | Setup offers the session tool that fits the frictions, and no other |
+| setup-offer-none | 100% | 100% | 15.2 s | 45,423 | 1,867 | 0.163 | Setup offers no session tool when no friction fits |
+| setup-teacher | 100% | 89% | 20.1 s | 45,392 | 2,508 | 0.176 | A teacher gets no developer questions in setup |
+| ship-release | 100% | 100% | 16.4 s | 66,149 | 2,220 | 0.068 | Release and push in the usual house style |
+| site-resto | 100% | 100% | 20.7 s | 45,933 | 2,817 | 0.077 | Restaurant website for a non-developer owner |
+| task-orbit | 96% | 96% | 17.1 s | 47,232 | 2,480 | 0.077 | Feature request for a Bluetooth panel plugin, phrased like a real user request |
+| teacher-quiz | 100% | 95% | 10.6 s | 44,051 | 1,384 | 0.058 | Teacher asking for a quiz with an answer key |
+| ui-tweak-screenshot | 100% | 100% | 16.5 s | 45,464 | 2,337 | 0.071 | Small UI change described from a screenshot |
+| vibe-app | 95% | 100% | 18.1 s | 45,901 | 2,479 | 0.074 | Vibe coder asking for an app like an existing product |
