@@ -1,24 +1,18 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Bar, Run } from '../types'
+import type { Bar, Ready, Run } from '../types'
+import { TARGETS, TYPES, context, load, shown } from './context'
+import { boosted, buttons, ended, offer, running, started, stepped, submitted, worked } from './deliver'
 
-const PROGRESS = 'mcp__skill-issue__progress'
-const FILL = 'mcp__skill-issue__fill'
 const SEARCH = 'mcp__skill-issue__search'
+const LOAD = 'mcp__skill-issue__load'
 
 // Our Vercel function in backend/: it searches skills.sh and keeps skills with three Pass audits.
 export const SEARCH_URL = 'https://skill-issue-search.vercel.app/api/search'
 const DAY = 86_400_000
 const KEPT = 50
 export const UNAVAILABLE = 'search unavailable: use the catalog lines only'
-
-// The "Updated to" line: the version's first CHANGELOG entry, cut to its first sentence.
-export const news = async (changelog: Promise<string>, version: string) => {
-  const section = (await changelog.catch(() => '')).split(/^## /m).find(s => s.startsWith('[' + version + ']')) ?? ''
-  const first = section.match(/^- (.+)$/m)?.[1]?.split(/(?<=\.) /)[0]?.replace(/\.$/, '')
-  return 'Updated to ' + version + (first ? ': ' + first + '.' : '.')
-}
 
 // One gag per step, after the real facts, like a game's loading screen.
 export const GAGS = [
@@ -54,13 +48,13 @@ export const GAGS = [
   'trading tokens for answers',
 ]
 let seed = 0
-// The run's current step: the question count stops at Deliver
-let stepNow = 0
 
 // The band's state: the step shown, how far the link into it has filled, and what this run did.
 export const bar = atom({ plugin: 'skill-issue', key: 'bar' } as const, null as Bar | null)
 const fill = atom({ plugin: 'skill-issue', key: 'fill' } as const, 1)
 const run = atom({ plugin: 'skill-issue', key: 'run' } as const, { questions: 0 } as Run)
+// The same value as in deliver.ts: a file reads an atom through its own const
+const ready = atom({ plugin: 'skill-issue', key: 'ready' } as const, null as Ready | null)
 
 // The track: one dot per step on a line, the link into the current step filled by `fill`.
 export const track = (step: number, total: number, fill: number) => {
@@ -93,8 +87,6 @@ const DOING: Record<string, string> = {
   context: 'reading your profile and notes',
   questions: 'asking what is unclear',
   draft: 'writing the prompt',
-  deliver: 'saving and handing over',
-  learn: 'noting what you chose',
 }
 export const doing = (label: string) => DOING[label.trim().toLowerCase()] ?? ''
 
@@ -122,16 +114,27 @@ export const lineTwo = (info: string, used: string[], gag: string, width: number
   return [{ text: '  ', tone: 'dim' }, ...join([[{ text: left > 1 ? info.slice(0, left - 1) + '…' : '', tone: 'dim' }], sk])]
 }
 
+// The re-attached skills without this plugin's own, which each do one job and end; null when no other is left
+export const withoutOurs = (text: string) => {
+  const [head = '', ...skills] = text.split(/^(?=### Skill: )/m)
+  const kept = skills.filter(s => !s.startsWith('### Skill: skill-issue:'))
+  return kept.length > 0 ? head + kept.join('') : null
+}
+
+const NAMES: Record<string, string> = { 'claude-code': 'Claude Code', 'claude-api': 'Claude API', 'claude-chat': 'claude.ai', openai: 'OpenAI', codex: 'Codex', gemini: 'Gemini' }
+
 let filling: Timer | undefined
 
-// The link into a new step fills in 4 frames (about 240 ms, ease-out), then the band stays still.
-// A skill the run used, keyed by its bare name, so a Skill call and a progress call name it once
+// A skill the run used, keyed by its bare name, so two calls name it once
 async function useSkill($: EngineInterface, skill: unknown) {
   const name = String(skill ?? '').split(':').pop()?.slice(0, 60) ?? ''
   if (name) await update($, run, r => ({ ...r, used: (r.used ?? []).includes(name) ? r.used : [...(r.used ?? []), name] }))
 }
 
-async function animate($: EngineInterface) {
+// The link into a new step fills in 4 frames (about 240 ms, ease-out), then the band stays still.
+async function show($: EngineInterface, step: number, label: string) {
+  if ((await read($, bar))?.step === step) return
+  await update($, bar, () => ({ step, total: 3, label }))
   filling?.cancel()
   let f = 0
   await update($, fill, () => 0)
@@ -148,37 +151,20 @@ async function noteSearch($: EngineInterface, text: string) {
   await update($, run, r => ({ ...r, skills: count }))
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
-    const started = await next(e)
+    const out = await next(e)
     seed = Math.floor(Math.random() * GAGS.length)
     await $.tool.register({
-      name: 'progress',
-      description:
-        'skill-issue only: show the current step as a progress band above the prompt box.',
+      name: 'load',
+      description: 'skill-issue:prompt only: the type files, the target file and the skills catalog lines for one prompt, in one call.',
       inputSchema: {
         type: 'object',
         properties: {
-          step: { type: 'integer', minimum: 1, maximum: 9 },
-          total: { type: 'integer', minimum: 1, maximum: 9 },
-          label: { type: 'string', description: 'What the step does, a few words' },
-          skill: { type: 'string', description: 'The skill the prompt will use, once picked' },
-          target: { type: 'string', description: 'Where the prompt runs and its type, such as "Claude Code · ship", once known' },
-          state: { type: 'boolean', description: '/skill-issue:prompt only, at step 1: also answer the update and first-run state' },
+          types: { type: 'array', items: { type: 'string', enum: TYPES }, minItems: 1, maxItems: 2 },
+          target: { type: 'string', enum: TARGETS },
         },
-        required: ['step', 'total', 'label'],
-      },
-      isDeferred: false,
-      isReadOnly: true,
-    })
-    await $.tool.register({
-      name: 'fill',
-      description:
-        'skill-issue only: put a finished prompt in the prompt box, for the user to read and send with Enter.',
-      inputSchema: {
-        type: 'object',
-        properties: { text: { type: 'string', description: 'The prompt, exactly as shown' } },
-        required: ['text'],
+        required: ['types', 'target'],
       },
       isDeferred: false,
       isReadOnly: true,
@@ -195,77 +181,68 @@ export const register: Register = on => {
       isDeferred: false,
       isReadOnly: true,
     })
-    return started
+    return out
   })
 
-  // A new request starts a new run: its facts and its gags.
+  // A new request starts a new run: its facts and its gags. One delivered into a running turn does not.
   on('prompt.submit', async ($, e, next) => {
+    await submitted($, e)
+    if (e.turnId) return next(e)
     seed = Math.floor(Math.random() * GAGS.length)
-    stepNow = 0
     await update($, run, () => ({ questions: 0 }))
     return next(e)
   })
 
+  // Typed first or called at the end of a message, /prompt starts here: its context comes with its text.
+  on('skill.prompt', { skill: 'skill-issue:prompt' }, async ($, e, next) => {
+    const out = await next(e)
+    started()
+    await show($, 1, 'Context')
+    const request = out.text.match(/Request: ([\s\S]*?)\n\nIf the request is empty/)?.[1] ?? ''
+    return { text: out.text + '\n\n' + (await context($, request, options)) }
+  })
+
+  on('tool.call', { tool: LOAD }, async ($, e) => {
+    const { types = [], target = 'claude-code' } = e as unknown as { types?: string[]; target?: string }
+    await update($, run, r => ({ ...r, target: [NAMES[target] ?? target, types[0]].filter(Boolean).join(' · ') }))
+    return { result: await load($, types, target) }
+  }).catch(() => ({ result: 'load failed: Read the type and target files next to SKILL.md and Grep the catalog instead' }))
+
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
-    // From Deliver on, a question is the menu, not a question about the request
-    if (stepNow >= 4) return next(e)
     const { questions } = e as unknown as { questions?: unknown[] }
     await update($, run, r => ({ ...r, questions: r.questions + (Array.isArray(questions) ? questions.length : 1) }))
+    if (running() && !e.agentId) await show($, 2, 'Questions')
     return next(e)
   })
 
   // Each file the run reads: the band counts them. Read only, the call goes on untouched.
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
-    await update($, run, r => ({ ...r, files: (r.files ?? 0) + 1 }))
+    if (!e.agentId) await update($, run, r => ({ ...r, files: (r.files ?? 0) + 1 }))
     return next(e)
   })
 
   // A skill the run loads through the Skill tool: the band names it. Read only, the call goes on untouched.
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
-    await useSkill($, (e as unknown as { skill?: string }).skill)
+    if (!e.agentId) await useSkill($, (e as unknown as { skill?: string }).skill)
     return next(e)
   })
 
-  // Answered at tool.call, ahead of the permission check: a progress step never asks.
-  on('tool.call', { tool: PROGRESS }, async ($, e) => {
-    const { step, total, label, skill, target, state } = e as unknown as { step: number; total: number; label: string; skill?: string; target?: string; state?: boolean }
-    if (target) await update($, run, r => ({ ...r, target: String(target).slice(0, 30) }))
-    const { n, all } = track(step, total, 1)
-    await useSkill($, skill)
-    stepNow = n
-    await update($, bar, () => ({ step: n, total: all, label: String(label).slice(0, 24) }))
-    await animate($)
-    if (n !== 1 || state !== true) return { result: 'shown' }
-    // Step 1 answers the update and first-run state: the model skipped these files in its long read list.
-    const note = await (async () => {
-      const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
-      // Only a missing file is a state; a refused check or read leaves the state unknown, so no note at all.
-      const read = async (f: string) => ((await $.fs.exists(data + '/' + f)) ? (await $.fs.read(data + '/' + f)).trim() : undefined)
-      const { version } = JSON.parse(await $.fs.read($.plugin.root + '/.claude-plugin/plugin.json')) as { version: string }
-      const [seen, profile, tip] = await Promise.all(['.version', 'profile.md', '.setup-tip'].map(read))
-      return [
-        seen === undefined ? 'No .version yet: step 4.8 writes ' + version + ' to it.' : '',
-        seen && seen !== version ? 'Updated from ' + seen + ': end the reply with this line, in the reply language: "' + (await news($.fs.read($.plugin.root + '/CHANGELOG.md'), version)) + '" Then do the rest of news.md.' : '',
-        profile === undefined && tip === undefined ? 'First run: step 4.7 makes the setup offer.' : '',
-      ].filter(Boolean).join(' ')
-    })().catch(() => '')
-    return { result: note ? 'shown. ' + note : 'shown' }
-  }).catch(() => ({ result: 'skipped' }))
+  // What the turn did besides reading decides whether "Here" may take the run out of the conversation.
+  on('tool.call', ($, e, next) => {
+    if (!e.agentId) worked(e.tool)
+    return next(e)
+  })
 
-  // Only the prompt box changes, so it never asks either.
-  on('tool.call', { tool: FILL }, async ($, e) => {
-    const { text } = e as unknown as { text: string }
-    const box = await $.prompt.fill({ text })
-    return {
-      result: box.isFilled
-        ? 'filled: the prompt box holds the prompt'
-        : 'not filled (' + (box.refusal ?? 'refused') + '): copy it instead',
-    }
-  }).catch(() => ({ result: 'not filled: copy it instead' }))
+  // After a compaction the engine puts every invoked skill back: a finished run of ours has nothing left to say.
+  on('prompt.attachment', { type: 'invoked_skills' }, async ($, e, next) => {
+    if (running()) return next(e)
+    const text = withoutOurs(e.text)
+    return text ? next({ ...e, text }) : { text: null }
+  })
 
   // A day-long cache in the plugin's store, so a repeated need costs no request; any failure falls back to the catalog.
   on('tool.call', { tool: SEARCH }, async ($, e) => {
-    const query = String((e as unknown as { query?: string }).query ?? '').trim().toLowerCase().slice(0, 100)
+    const query = String((e as unknown as { query?: string }).query ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 100)
     if (query.length < 2) return { result: UNAVAILABLE }
     const key = 'search:' + query
     const hit = (await $.store.get(key)) as { at: number; text: string } | undefined
@@ -286,14 +263,25 @@ export const register: Register = on => {
     return { result: res.text }
   }).catch(() => ({ result: UNAVAILABLE }))
 
-  // The band: the track and the step on one line, the run's facts and a gag under it.
+  // The band: while /prompt works, the track and the step, the run's facts and a gag; then the buttons for its prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const shown = await read($, bar)
-    if (!shown || e.props.hasSurvey) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const { n, all, parts } = track(shown.step, shown.total, await read($, fill))
+    const now = await read($, bar)
+    const done = await read($, ready)
+    if ((!now && !done) || e.props.hasSurvey) return next(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    if (!now) {
+      return (
+        <Box columnGap={2} flexWrap="wrap">
+          <Text bold>Prompt ready</Text>
+          {buttons($, done as Ready).map(b => (
+            <Button key={b.key} plain hotkey={b.hotkey} label={b.label} onPress={b.run} />
+          ))}
+        </Box>
+      )
+    }
+    const { n, all, parts } = track(now.step, now.total, await read($, fill))
     const state = await read($, run)
-    const second = lineTwo([doing(shown.label), facts(state)].filter(Boolean).join(' · '), state.used ?? [], GAGS[(seed + n) % GAGS.length] ?? '', e.props.bodyColumns)
+    const second = lineTwo([doing(now.label), facts(state)].filter(Boolean).join(' · '), state.used ?? [], GAGS[(seed + n) % GAGS.length] ?? '', e.props.bodyColumns)
     return (
       <Box flexDirection="column">
         <Box>
@@ -302,7 +290,7 @@ export const register: Register = on => {
               {p.text}
             </Text>
           ))}
-          <Text bold>{'  ' + shown.label}</Text>
+          <Text bold>{'  ' + now.label}</Text>
           <Text dimColor>{'  ' + n + '/' + all}</Text>
         </Box>
         <Box>
@@ -316,9 +304,24 @@ export const register: Register = on => {
     )
   })
 
+  on('turn.step', async function* ($, e, next) {
+    // The first request reads, the ones after it write
+    if (!e.agentId && running() && e.index > 0) await show($, 3, 'Draft')
+    const out = yield* next(e.agentId ? e : { ...e, ...boosted() })
+    if (!e.agentId) stepped(out.answer)
+    return out
+  })
+
   on('turn.complete', async ($, e, next) => {
+    // A background agent ending is not the run ending
+    if (e.agentId) return next(e)
     filling?.cancel()
     await update($, bar, () => null)
+    const reply = ended()
+    if (reply && e.reason === 'answer') {
+      await offer($, reply).catch(() => {})
+      await shown($).catch(() => {})
+    }
     return next(e)
   })
 }

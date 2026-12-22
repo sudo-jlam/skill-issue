@@ -12,7 +12,7 @@
 /prompt the gap under the bluetooth panel looks off
 ```
 
-You get up to 3 quick questions, then the prompt, the assumptions it made, and buttons to launch or copy it.
+You get up to 3 quick questions, then the prompt, the assumptions it made, and buttons to run, copy or improve it.
 
 ## Install
 
@@ -30,13 +30,13 @@ claude plugin marketplace update skill-issue
 claude plugin update skill-issue@skill-issue
 ```
 
-Then restart Claude Code. To update at each start without these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it. Your settings, profile and learned answers are kept.
+Then restart Claude Code. To update at each start without these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it. Your settings, profile and rules are kept.
 
 ## Quick start
 
 1. In Claude Code, run `/skill-issue:setup` once: a short interview so prompts fit how you work. The first `/prompt` offers it too.
 2. Type `/prompt` and what you want, in your own words. Claude Code completes it to `/skill-issue:prompt`.
-3. Pick what to do with the prompt: Launch it in a new Claude Code terminal, Copy it for another AI, Improve it with a deeper round of questions, or Done.
+3. Use the buttons under the prompt: run it here, copy it for another AI, improve it with a deeper round of questions, or open it in a new session.
 
 ## Features
 
@@ -44,7 +44,7 @@ Then restart Claude Code. To update at each start without these commands, turn o
 - **Follows each vendor's own guide**: prompting notes from Anthropic, OpenAI and Google, re-read from their public guides every 14 days.
 - **Picks the best tools for the job, not the most**: a catalog built from the [skills.sh](https://skills.sh) leaderboard and its security audits, plus a live search of skills.sh for needs the catalog misses. Tools are picked to complete each other, never two that do the same job. Nothing is installed without your OK.
 - **Session tools, only when they fit**: setup offers context-mode, caveman or ponytail only when your answers or your session counts match one, and `/skill-issue:skills` checks after 7 days whether it helped.
-- **Learns as you go**: answer the same way 3 times and it stops asking; correct the same thing twice and it stops doing it.
+- **Remembers your corrections**: say "never do X" once and it becomes a rule for every later prompt.
 
 ## Commands
 
@@ -71,7 +71,7 @@ Change them with `/plugin`, then skill-issue, then Configure. Values and details
 
 | Page | What's in it |
 |---|---|
-| [How it works](docs/how-it-works.md) | The four steps, the skill catalog, learning, the files behind it |
+| [How it works](docs/how-it-works.md) | What you see, the buttons, the skill catalog, the files behind it |
 | [Use cases](docs/use-cases.md) | Who it helps and what it adds for each, with sources |
 | [Settings](docs/settings.md) | Every setting, its values, and how to restore them |
 | [Privacy](docs/privacy.md) | What it reads, what it stores, what leaves your machine |

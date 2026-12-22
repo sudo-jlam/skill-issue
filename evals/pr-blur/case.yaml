@@ -27,13 +27,13 @@ graders:
     match: not_contains
   - name: read-type-file
     type: tool_used
-    tool: Read
-    input_match: 'types/[a-z]+\.md'
+    tool: mcp__skill-issue__load
+    input_match: 'types'
     arm: with-only
   - name: grep-catalog
     type: tool_used
-    tool: Grep
-    input_match: '#pr'
+    tool: mcp__skill-issue__load
+    input_match: 'pr'
     arm: with-only
   - name: offers-best-skill
     type: regex

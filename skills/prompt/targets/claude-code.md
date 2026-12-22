@@ -7,14 +7,14 @@ Notes: `anthropic.md`. Sources:
 
 Shape: a message typed into a Claude Code session in the project. Claude reads the repo itself, so the prompt carries what the repo cannot tell: intent, scope, preferences and the check. Name files with `@path` and screenshots by path.
 
-Commands that may go before it: `/model`, `/effort low|medium|high|xhigh|max`, `/goal <condition>`, plan mode (Shift+Tab).
+Settings go on the run command as flags: `--model`, `--effort low|medium|high|xhigh|max`, `--permission-mode plan`. Typed as `/model` or `/effort` they would change the user's default for every later session.
 
-Native features (plan mode, subagents, worktrees, /code-review, /run and others): read [../native.md](../native.md) and add those whose trigger fits.
+Native features (plan mode, subagents, worktrees, /code-review, /run and others): ../native.md; add those whose trigger fits.
 
 Extras, added when they fit:
 
 - check loop: a pass/fail check exists (tests, build, lint, screenshot). Adds "run X and fix until it passes".
-- `/goal <condition>`: a long run nobody watches.
+- `/goal <condition>`: a long run nobody watches; it opens the prompt.
 - loop: several steps run unattended, see types/loop.md.
 - skill: one from this session's skill list that matches the type. Adds "Use the <name> skill."
 - model and effort: the profile's model preferences; higher effort for bugs in unfamiliar code, lower for quick back-and-forth.

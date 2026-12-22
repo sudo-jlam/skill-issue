@@ -2,16 +2,23 @@
 
 ## What you see
 
-1. A progress band above the input box while it works: the five steps as dots on a line, the current one named, then what the run really did (skills found, questions asked, the skill picked) and a loading-screen gag ("collecting skill points…").
+1. A progress band above the input box while it works: three steps as dots on a line (context, questions, draft), then what the run really did (target, files read, questions asked, the skill picked) and a loading-screen gag ("collecting skill points…"). The first question usually comes within a few seconds: the plugin loads your profile, the notes and the target file itself instead of having Claude read them one by one.
 2. Up to 3 quick questions, only when it can't guess.
-3. The prompt, one line on what it will do, and the assumptions it made. After an update, one line on what changed. On the first run, an offer to run the setup.
-4. A menu:
-   - For Claude Code, one command that opens Claude in the right folder with the prompt. Launch it (a new terminal, nothing to paste), copy it, or drop the prompt in this session's box. With the herdr terminal, it opens a tab in the right folder, or sends the prompt straight to a Claude already open on that project.
-   - For other AIs, Copy.
-   - Improve: a deeper round of questions, then a sharper prompt.
-   - Done.
+3. The prompt, one line on what it will do, and the assumptions it made. After an update, one line on what changed. On the first run, one line about the setup.
+4. Buttons above the input box. No menu to wait for, and the prompt is already saved in the plugin data folder (`prompts/`):
 
-The `/prompt` skill runs on Sonnet.
+| Button | What it does |
+|---|---|
+| Here | Puts the prompt in the input box and takes the work of `/prompt` out of the conversation, so Claude starts with a light context. When the turn did other work too, the conversation stays as it is. |
+| Copy | Copies the prompt. First for ChatGPT, Codex, Gemini and claude.ai. |
+| Improve | A deeper round of questions, then a sharper prompt. |
+| New session | Opens Claude in the project's folder with the prompt already sent, at the effort and model it asks for. With the herdr terminal: a tab next to yours. |
+| Install | Shown when a better skill exists: installs it, then rewrites the prompt to use it. |
+| Do it here | For another app's prompt: runs it in this session instead. |
+
+In a terminal, the digits 1 to 3 press Here, Copy and Improve while the box is empty; ctrl+x then Tab reaches the others, or click them. Type anything else to go on without them.
+
+The `/prompt` skill runs on Sonnet at low effort.
 
 ## The best skills, without looking for them
 
@@ -31,27 +38,29 @@ Some plugins act in every session through hooks rather than in one prompt: conte
 
 ## It learns as you go
 
-After each prompt, skill-issue notes what you picked and what you corrected in a small local file, `learned.md` (no prompt text, no paths).
+A small local file, `learned.md`, holds your level and the rules your corrections left (no prompt text, no paths).
 
-- Answer the same way 3 times and it stops asking.
-- Correct the same thing twice and it stops doing it.
-- As you get more fluent, prompts get shorter and the extras more advanced. When you start out, you get one Claude Code tip per prompt.
-- Each time it learns something, one line tells you, and you can say it's wrong.
+- Say a correction in words meant to last ("always", "never", "from now on") and it becomes a rule. One line tells you, and you can say it's wrong.
+- A correction about one prompt changes only that prompt.
+- When you start out, each prompt comes with one tip; as your level goes up, prompts get shorter and the extras more advanced. Setup sets the level, and you can change it any time.
 
 ## The files behind it
 
 | Path | Role |
 |---|---|
-| [skills/prompt/SKILL.md](../skills/prompt/SKILL.md) | `/prompt`: context, questions, draft, menu |
+| [skills/prompt/SKILL.md](../skills/prompt/SKILL.md) | `/prompt`: context, questions, draft, delivery |
 | [skills/prompt/targets/](../skills/prompt/targets/) | One file per target: Claude Code, Claude API, claude.ai, OpenAI, Gemini |
 | [skills/prompt/types/](../skills/prompt/types/) | One file per kind of prompt: task, debug, design, learn, writing, ops, loop, ship, pr, handoff, api |
 | [skills/prompt/notes/](../skills/prompt/notes/) | Prompting notes from each vendor's official guide |
 | [skills/prompt/catalog.md](../skills/prompt/catalog.md) | The skill catalog, one line per skill, tagged by type |
-| [skills/prompt/learning.md](../skills/prompt/learning.md) | What it learns and when |
+| [skills/prompt/learning.md](../skills/prompt/learning.md) | What it remembers, and the levels |
 | [skills/setup/](../skills/setup/) | `/skill-issue:setup`: the interview and the profile |
 | [skills/skills/](../skills/skills/) | `/skill-issue:skills`: the skill check-up |
 | [skills/skills/session-tools.md](../skills/skills/session-tools.md) | When a session tool is offered, how it is installed, and the 7-day check |
 | [skills/skills/signals.sh](../skills/skills/signals.sh) | Counts from your local transcripts for that check, never their text |
-| [hooks/register.tsx](../hooks/register.tsx) | Registers the tools that draw the progress bar and put the prompt in the input box; the first progress call also reports an update or a first run |
+| [hooks/register.tsx](../hooks/register.tsx) | The progress band, the `load` and `search` tools |
+| [hooks/context.ts](../hooks/context.ts) | What every run needs, added to the request in one go: state, profile, notes, target |
+| [hooks/deliver.ts](../hooks/deliver.ts) | The buttons under the prompt and what each one does |
+| [scripts/launch.sh](../scripts/launch.sh) | Opens a terminal window for New session |
 
-Each run reads only the files for its target and type, and greps the catalog for its type, to keep the token cost low. Copies of the notes and catalog in the plugin data folder override the shipped ones.
+Each run loads only the files for its target and type, and only the catalog lines of its type, to keep the token cost low. With hooks turned off (`disableAllHooks`), Claude reads the same files itself and you copy the prompt by hand. Copies of the notes and catalog in the plugin data folder override the shipped ones.

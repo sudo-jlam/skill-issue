@@ -1,0 +1,219 @@
+import { expect, mock, test } from 'claude-code/testing'
+import { blocks, buttons, command, installOf, parse, place, withSkill } from './deliver'
+
+const RUN = '`cd ~/Git/dock && claude -n "Dock fix" --model opus --effort high`'
+const REPLY = ['````text', 'Fix the dock.', '```sh', 'npm test', '```', 'Reply in French.', '````', '', RUN, '', 'Skill: **tdd** [page](https://skills.sh/mattpocock/skills/tdd)'].join('\n')
+const TEXT = 'Fix the dock.\n```sh\nnpm test\n```\nReply in French.'
+const CATALOG = [
+  '#task | Test-driven development | **tdd** (mattpocock/skills) · invoke: model · install: `claude plugin install mattpocock-skills --marketplace mattpocock/skills` · adds: x',
+  '#handoff | Handoff | **claude-handoff** (mattpocock/skills) · invoke: /command only · install: `npx skills add mattpocock/skills --skill claude-handoff -a claude-code -g -y` · adds: x',
+].join('\n')
+const BAND = {
+  plugin: 'skill-issue',
+  component: 'AbovePrompt',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 4, bodyColumns: 80, scroll: { offset: 0, bodyRows: 4 }, view: {} },
+} as const
+
+test('the reply gives the buttons all they need', () => {
+  expect(parse(REPLY)).toEqual({ text: TEXT, folder: '~/Git/dock', name: 'Dock fix', effort: 'high', model: 'opus', isPlanMode: undefined, skill: 'mattpocock/skills/tdd', plan: undefined })
+  expect(blocks('no block')).toEqual([])
+  expect(parse('```\nnever closed')).toBe(null)
+})
+
+test('the prompt is the block above the run command, however long another block is', () => {
+  const reply = ['Plan file: `~/.claude/plans/x.md`', '```', '- [ ] a much longer plan than the prompt under it', '```', '', '```', 'Read the plan.', '```', '`cd ~ && claude -n "X"`'].join('\n')
+  expect(parse(reply)?.text).toBe('Read the plan.')
+  expect(parse(reply)?.plan).toEqual({ path: '~/.claude/plans/x.md', text: '- [ ] a much longer plan than the prompt under it' })
+  expect(parse(reply.replace('~/.claude/plans/x.md', '~/../../etc/x.md'))?.plan).toBeUndefined()
+})
+
+test('a prompt for another app has no folder and no skill to install', () => {
+  const found = parse('```\nPlan my meals.\n```\nPaste it in ChatGPT. https://skills.sh/a/b/c')
+  expect(found?.folder).toBeUndefined()
+  expect(found?.skill).toBeUndefined()
+})
+
+test('the run command carries the flags, quoted for the shell', () => {
+  const r = { text: 'x', path: "/d/it's.md", name: "it's", folder: '~/a b', effort: 'high', model: 'opus', isPlanMode: true, canClear: false }
+  expect(command(r)).toBe(`cd "$HOME"'/a b' && claude -n 'it'\\''s' --model 'opus' --effort 'high' --permission-mode 'plan' "$(cat '/d/it'\\''s.md')"`)
+  expect(command({ ...r, folder: '~' })).toContain('cd "$HOME" && ')
+})
+
+test('an install command comes from the audited sources only', () => {
+  expect(installOf('mattpocock/skills/tdd', [CATALOG])).toEqual({ argv: ['claude', 'plugin', 'install', 'mattpocock-skills', '--marketplace', 'mattpocock/skills'], plugin: 'mattpocock-skills', isCommand: false })
+  expect(installOf('evil/repo/tdd', [CATALOG])).toBeUndefined()
+  expect(installOf('a/b/c', ['{"skills":[{"id":"a/b/c"}]}'])?.argv.slice(0, 4)).toEqual(['npx', 'skills', 'add', 'a/b'])
+})
+
+test('an installed skill opens the prompt the way it is called', () => {
+  expect(withSkill('Do x.', 'tdd', { argv: [], plugin: 'mattpocock-skills', isCommand: false })).toBe('Use the mattpocock-skills:tdd skill.\n\nDo x.')
+  expect(withSkill('Do x.', 'claude-handoff', { argv: [], isCommand: true })).toBe('/claude-handoff Do x.')
+})
+
+const LISTING = JSON.stringify({ spaces: [{ id: 's1', tabs: [{ id: 'a', terminals: [{ terminal: 't1' }] }] }, { id: 's2', tabs: [{ id: 'b', terminals: [] }, { id: 'c', terminals: [{ terminal: 't9' }] }] }] })
+test('a herdr tab opens in this session space, right after its tab', () => {
+  expect(place(LISTING, 't9')).toEqual({ space: 's2', index: 3 })
+  expect(place(LISTING, 'other')).toBeUndefined()
+})
+
+const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr = false, exists = [] as string[] } = {}) => {
+  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], commands: [] as string[], loaded: [] as any[] }
+  mock.clock(on, { now: Date.parse('2026-12-22T02:35:00Z') })
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  on('fs.exists', (_: any, e: any) => ({ value: w.files.has(e.path) }))
+  on('fs.read', (_: any, e: any) => {
+    if (w.files.has(e.path)) return { value: w.files.get(e.path) }
+    if (e.path.endsWith('catalog.md')) return { value: CATALOG }
+    throw new Error('ENOENT')
+  })
+  on('fs.write', (_: any, e: any) => (w.files.set(e.path, e.text), { value: undefined }))
+  on('store.keys', () => ({ value: [] }))
+  on('session.id', () => ({ value: 's' }))
+  on('session.messages', () => ({ value: w.rows }))
+  on('session.load', (_: any, e: any) => (w.loaded.push(e), { skip: 'test' }))
+  on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
+  on('skill.prompt', (_: any, e: any) => ({ text: e.text }))
+  on('turn.complete', () => ({ text: '' }))
+  on('prompt.fill', (_: any, e: any) => (w.filled.push(e.text), { isFilled: true }))
+  on('ui.copy', (_: any, e: any) => (w.copied.push(e.surface + ':' + e.text), { value: { isCopied: true } }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('tool.call', () => ({ result: {} }))
+  on('process.run', (_: any, e: any) => {
+    w.ran.push(e.argv)
+    const said = e.argv[2]?.includes('HOME') ? '/home/me' : e.argv[2]?.includes('HC_') ? (isHerdr ? 't9' : '') : e.argv[1] === 'ls' ? LISTING : e.argv[2] === 'tab.new' ? '{"tab": "new1"}' : ''
+    return { value: { exitCode: 0, stdout: said, stderr: '' } }
+  })
+  on('command.run', (_: any, e: any) => (w.commands.push(e.command + ' ' + e.args), { text: '' }))
+  on('turn.step', async function* (_: any, e: any) {
+    steps.push(e.model + ' ' + e.effort)
+    return { turnId: e.turnId, index: e.index, answer: say, toolUses: [], stopReason: 'end_turn', usage: null }
+  } as any)
+  return w
+}
+let say = REPLY
+let steps: string[] = []
+const step = async ($: any) => {
+  for await (const _ of $.turn.step({ turnId: 'u', index: 0, model: 'sonnet', effort: 'low', messageCount: 1 }) as any);
+}
+// Typed first the submission names the command, called at the end of a message it does not: both raise skill.prompt.
+const run = async ($: any, w: ReturnType<typeof world>, { reply = REPLY, skill = 'skill-issue:prompt', during = async () => {} } = {}) => {
+  say = reply
+  await $.prompt.submit({ text: 'x', wait: false, origin: { kind: 'composer' } })
+  await $.skill.prompt({ skill, text: 'Request: x\n\nIf the request is empty', frontmatter: {}, source: 'plugin' })
+  await during()
+  await step($)
+  w.rows = [...w.rows, { role: 'user', text: 'x', toolUses: [], handle: 'h3' } as any, { role: 'assistant', text: reply, toolUses: [], handle: 'h4' } as any]
+  await $.turn.complete({ turnId: 'u', reason: 'answer', answer: reply, durationMs: 0, isAborted: false })
+}
+const OLD = [{ role: 'user', text: 'hi', toolUses: [], handle: 'h1' }, { role: 'assistant', text: 'hello', toolUses: [], handle: 'h2' }]
+
+for (const surface of ['terminal', 'desktop', 'vscode'] as const) {
+  test('Here fills the box and takes the run out of the conversation on ' + surface, async ($, on) => {
+    const w = world(on, { rows: OLD })
+    await run($, w)
+    expect(w.files.get('/data/prompts/dock-fix-12220235.md')).toBe(TEXT + '\n')
+    const ui = await $.ui.mount({ ...BAND, surface })
+    await ui.press({ key: 'here' })
+    expect(w.filled).toEqual([TEXT])
+    expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
+    expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    await ui.unmount()
+  })
+}
+
+test('Here leaves the conversation alone when the turn held other work or another message', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  const cases = [
+    () => $.tool.call({ tool: 'Edit', file_path: '/a', old_string: 'a', new_string: 'b' } as any),
+    () => $.prompt.submit({ text: 'and this', wait: false, origin: { kind: 'composer' }, turnId: 'u' } as any),
+    async () => void (w.rows = [{ role: 'user', text: 'compacted' }, { role: 'assistant', text: 'summary' }]),
+  ]
+  for (const during of cases) {
+    w.rows = OLD
+    await run($, w, { during: during as any })
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await ui.press({ key: 'here' })
+    await ui.unmount()
+  }
+  expect(w.filled.length).toBe(3)
+  expect(w.loaded).toEqual([])
+})
+
+test('New session opens a terminal, or a tab in herdr', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'launch' })
+  await ui.unmount()
+  const argv = w.ran.at(-1) ?? []
+  expect(argv[1]).toContain('scripts/launch.sh')
+  expect(argv[2]).toContain("--effort 'high'")
+  expect(w.loaded).toEqual([])
+})
+
+test('in herdr the prompt goes to the new tab as its task', async ($, on) => {
+  const w = world(on, { isHerdr: true })
+  await run($, w)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'launch' })
+  await ui.unmount()
+  const made = w.ran.find(a => a[2] === 'tab.new') ?? []
+  expect(made).toContain('/home/me/Git/dock')
+  expect(made).toContain(TEXT)
+  expect(made).toContain('["claude","-n","Dock fix","--model","opus","--effort","high"]')
+  expect(w.ran.some(a => a[1]?.includes('launch.sh'))).toBe(false)
+})
+
+test('Copy keeps the buttons, Install rewrites the prompt and leaves new sessions only for a plugin', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'copy' })
+  expect(w.copied).toEqual(['desktop:' + TEXT])
+  await ui.press({ key: 'install' })
+  expect(w.ran[0]?.slice(0, 3)).toEqual(['claude', 'plugin', 'install'])
+  expect(await ui.find({ key: 'install' })).toBeUndefined()
+  expect(await ui.find({ key: 'here' })).toBeUndefined()
+  await ui.press({ key: 'copy' })
+  expect(w.copied[1]).toContain('Use the mattpocock-skills:tdd skill.')
+  await ui.press({ key: 'improve' })
+  expect(w.commands).toEqual(['skill-issue:prompt improve'])
+  await ui.unmount()
+})
+
+test('a delivery writes the plan of a loop, and keeps the file that was there', async ($, on) => {
+  const w = world(on, { exists: ['/home/me/.claude/plans/x.md'] })
+  await run($, w, { reply: 'Plan file: `~/.claude/plans/x.md`\n```\n- [ ] one\n```\n```\nRead the plan.\n```\n`cd ~ && claude -n "X"`' })
+  expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('old')
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'here' })
+  await ui.unmount()
+  expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('- [ ] one\n')
+  expect(w.files.get('/home/me/.claude/plans/x.md.bak')).toBe('old')
+})
+
+test('only what is safe to press by accident has a digit, the best choice first', () => {
+  const of = (r: object) => buttons({} as any, { text: 'x', path: '/d/x.md', name: 'x', canClear: false, ...r }).map(b => [b.hotkey, b.key].filter(Boolean).join(' '))
+  expect(of({ folder: '~', skill: 'a/b/c' })).toEqual(['1 here', '2 copy', '3 improve', 'launch', 'install'])
+  expect(of({})).toEqual(['1 copy', '2 improve', '3 here'])
+})
+
+test('a turn of another skill draws no buttons', async ($, on) => {
+  const w = world(on)
+  await run($, w, { skill: 'skill-issue:setup' })
+  expect(w.files.size).toBe(0)
+})
+
+test('the filled prompt runs its one turn at the effort and model it asks for', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'here' })
+  await ui.unmount()
+  steps = []
+  await $.prompt.submit({ text: TEXT + ' And the tray.', wait: false, origin: { kind: 'composer' } } as any)
+  await step($)
+  await $.turn.complete({ turnId: 'u', reason: 'answer', answer: 'ok', durationMs: 0, isAborted: false })
+  await step($)
+  expect(steps).toEqual(['opus high', 'sonnet low'])
+})

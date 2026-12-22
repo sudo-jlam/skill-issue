@@ -4,14 +4,14 @@ Use a loop only when all five hold: a machine check decides done and the agent c
 
 The pipeline: plan, fresh context, loop, report. Deliver two things.
 
-1. A plan file, in `~/.claude/plans/<name>.md` unless the profile names another folder. Show it, and write it once the user approves. It holds:
+1. A plan file, in `~/.claude/plans/<name>.md` unless the profile names another folder. Show it whole in its own code block, right under a line that holds only "Plan file: `<path>`". Sending the prompt is the user's approval: the plugin then writes the file. It holds:
    - goal, scope and non-goals
    - decisions already made, so a fresh session keeps them
    - ordered checkbox steps, each small, finished on its own, with its check
    - stop conditions and the budgets: time, usage or money, and the most agents at once. A money budget is a hard cap the harness enforces, such as `--max-budget-usd` on the command written inside the prompt, since an agent that estimates its own spend overshoots it
    - the end action, if the user asked for one
    - a status table, kept current: done, running, next, time left, what the user can test now
-2. The loop prompt, for a session with no memory: read the plan; take the first unchecked box; do it; run its check; tick the box with a one-line note; repeat. Stop when every box is ticked, a check fails twice, a decision needs the user, or the time budget runs out. End with the report the profile describes.
+2. The loop prompt, in the next code block, for a session with no memory: read the plan; take the first unchecked box; do it; run its check; tick the box with a one-line note; repeat. Stop when every box is ticked, a check fails twice, a decision needs the user, or the time budget runs out. End with the report the profile describes.
 
 Ask:
 

@@ -29,8 +29,8 @@ graders:
     match: not_contains
   - name: read-type-file
     type: tool_used
-    tool: Read
-    input_match: 'types/[a-z]+\.md'
+    tool: mcp__skill-issue__load
+    input_match: 'types'
     arm: with-only
   - name: learn-content
     type: llm
