@@ -118,7 +118,7 @@ This reply is the last message, and it calls no tool: text before a tool call ca
 
 ## Afterwards
 
-- The user asks for a change to the prompt ("make it shorter"): deliver the whole new prompt as in step 4, block first and run command under it, so it gets its buttons too.
+- The user asks for a change to the prompt ("make it shorter"): deliver the whole new prompt as in step 4, block first and run command under it, after its "Plan file:" line and plan when it has one, so it gets its buttons too.
 - The request is only "improve", and this conversation holds a prompt from an earlier run: follow the improve part of the context (hooks off: [grill.md](grill.md)) on that prompt instead of steps 1 to 3, then deliver.
 - The user answers the prompt with a delivery in words ("copy it", "launch it", "send it to <session>"): do it, with the text exactly as shown.
 - The user corrects how prompts are written, in words meant to last ("always", "never", "from now on"): add one rule under `## Avoid` in `${CLAUDE_PLUGIN_DATA}/learned.md` (create it from the layout in [learning.md](learning.md)) and say "Learned: <rule> (tell me if that's wrong)." A correction about this one prompt changes only this prompt.

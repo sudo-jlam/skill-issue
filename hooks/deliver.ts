@@ -20,8 +20,10 @@ let isAfter = false
 let isFollowing = false
 // The last prompt had a run command, so a changed one has it too
 let wasCode = false
-// Improve carries the run on: Here then takes both rounds out
-let isImproving = false
+// The rows counted before the last run: Improve and a changed prompt carry that run on, so Here takes every round out
+let carried: Before | undefined
+// The last plan shown, for a changed prompt that still reads it
+let lastPlan: Ready['plan']
 export const running = () => isOurs
 let answer = ''
 // What the filled prompt asks for, until its own turn ends
@@ -131,7 +133,7 @@ async function absolute($: EngineInterface, path: string) {
 export async function submitted($: EngineInterface, e: PromptSubmitInput) {
   // Typed or delivered while a turn runs: the run is no longer alone, so its rows stay
   if (e.turnId) {
-    before = undefined
+    before = carried = undefined
     return
   }
   await update($, ready, () => null)
@@ -144,8 +146,7 @@ export async function submitted($: EngineInterface, e: PromptSubmitInput) {
   next = undefined
   isFollowing = isAfter && !boost
   isAfter = false
-  // One run in several messages: the rows counted before the first one still hold
-  if (isImproving || isFollowing) return
+  carried = isFollowing ? before : undefined
   const rows = await $.session.messages({ id: await $.session.id() }).catch(() => undefined)
   before = Array.isArray(rows) ? { count: rows.length, last: mark(rows.at(-1)) } : undefined
 }
@@ -154,18 +155,19 @@ export function started(request: string) {
   isOurs = true
   wasCode = false
   isFollowing = false
+  const isImprove = /^improve$/i.test(request.trim())
+  if (isImprove) before = carried ?? before
   if (hasStepped) before = undefined
-  if (!isImproving) isAppNamed = /chat ?gpt|openai|\bgpt|codex|gemini|claude\.ai|\bapi\b/i.test(request)
-  isImproving = false
+  if (!isImprove) isAppNamed = /chat ?gpt|openai|\bgpt|codex|gemini|claude\.ai|\bapi\b/i.test(request)
 }
 
 // The turn did work besides /prompt's own reading: taking the run out would take that work with it.
 export function worked(tool: string) {
-  if (/^(Edit|Write|NotebookEdit|Agent|mcp__(?!skill-issue__).*)$/.test(tool) || (!isOurs && /^(Bash|REPL)$/.test(tool))) before = undefined
+  if (/^(Edit|Write|NotebookEdit|Agent|mcp__(?!skill-issue__).*)$/.test(tool) || (!isOurs && /^(Bash|REPL)$/.test(tool))) before = carried = undefined
 }
 
 export function stepped(text: string) {
-  hasStepped = true
+  if (text.trim()) hasStepped = true
   const all = blocks(text)
   // A changed prompt comes back the way /prompt delivers one: its block first, or its run command
   if (all.length > 0 && (isOurs || (isFollowing && (runLine(text, all) || (!wasCode && /^\s*(`{3}|~{3})/.test(text)))))) answer = text
@@ -174,7 +176,7 @@ export function stepped(text: string) {
 export function ended() {
   boost = undefined
   isAfter = isOurs || (isFollowing && answer !== '')
-  if (isFollowing && !answer) before = undefined
+  if (isFollowing && answer) before = carried
   isOurs = false
   isFollowing = false
   return isAfter ? answer : ''
@@ -184,11 +186,15 @@ export async function offer($: EngineInterface, reply: string) {
   const found = parse(reply)
   if (!found) return
   wasCode = !!found.folder
+  if (!found.plan && lastPlan && found.text.includes(lastPlan.path)) found.plan = lastPlan
+  lastPlan = found.plan
   const stamp = new Date(await $.clock.now()).toISOString().slice(5, 16).replace(/\D/g, '')
   const path = (await dataDir($)) + '/prompts/' + slug(found.name) + '-' + stamp + '.md'
   await $.fs.write(path, found.text + '\n')
   // A prompt for another project names that project's files. The home folder means no project.
-  const isElsewhere = !!found.folder && found.folder !== '~' && (await absolute($, found.folder)) !== (await $.session.cwd().catch(() => undefined))
+  const folder = (await absolute($, found.folder ?? '~'))?.replace(/\/+$/, '')
+  const cwd = await $.session.cwd().catch(() => undefined)
+  const isElsewhere = found.folder !== undefined && found.folder !== '~' && !!folder && !!cwd && !(cwd + '/').startsWith(folder + '/')
   await update($, ready, () => ({ ...found, path, isAppNamed, isElsewhere: isElsewhere || undefined }))
 }
 
@@ -204,8 +210,17 @@ async function savePlan($: EngineInterface, r: Ready) {
   if (!r.plan) return
   const path = await absolute($, r.plan.path)
   if (!path) return $.ui.toast('Plan not saved: copy it from the reply to ' + r.plan.path)
-  if (await $.fs.exists(path)) await $.fs.write(path + '.bak', await $.fs.read(path))
-  await $.fs.write(path, r.plan.text + '\n')
+  const text = r.plan.text + '\n'
+  try {
+    if (await $.fs.exists(path)) {
+      const old = await $.fs.read(path)
+      if (old === text) return
+      await $.fs.write(path + '.bak', old)
+    }
+    await $.fs.write(path, text)
+  } catch {
+    $.ui.toast('Plan not saved: copy it from the reply to ' + r.plan.path)
+  }
 }
 
 // The run's reading and drafting leave the conversation, so the prompt is carried out without them.
@@ -281,7 +296,6 @@ async function install($: EngineInterface, r: Ready) {
 }
 
 async function improve($: EngineInterface) {
-  isImproving = true
   await update($, ready, () => null)
   await $.command.run({ command: 'skill-issue:prompt', args: 'improve' })
 }
@@ -290,7 +304,8 @@ async function improve($: EngineInterface) {
 // ("3 things to change"): the digit goes back in the box and the button does nothing.
 async function isTyping($: EngineInterface, digit: number) {
   const draft = () => $.prompt.read().then(b => b.text, () => '')
-  if (await draft()) return false
+  // A press by digit starts from an empty box, so a longer draft means a click. One or two characters are fast typing.
+  if ((await draft()).length > 2) return false
   await $.clock.sleep(350)
   const text = await draft()
   if (text) await $.prompt.fill({ text: digit + text })
@@ -314,7 +329,7 @@ export function buttons($: EngineInterface, r: Ready) {
       ...b,
       hotkey: String(i + 1) as string | undefined,
       run: async (press: Press) => {
-        if (b.key === 'copy' || !(await isTyping($, i + 1))) await b.run(press)
+        if (!(await isTyping($, i + 1))) await b.run(press)
       },
     })),
     ...(r.folder ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: (press: Press) => launch($, r, press) }] : []),

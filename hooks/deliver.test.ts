@@ -104,9 +104,15 @@ const step = async ($: any) => {
   for await (const _ of $.turn.step({ turnId: 'u', index: 0, model: 'sonnet', effort: 'low', messageCount: 1 }) as any);
 }
 // Typed first the submission names the command, called at the end of a message it does not: both raise skill.prompt.
-const run = async ($: any, w: ReturnType<typeof world>, { reply = REPLY, skill = 'skill-issue:prompt', request = 'x', during = async () => {} } = {}) => {
+const run = async ($: any, w: ReturnType<typeof world>, { reply = REPLY, skill = 'skill-issue:prompt', request = 'x', isLate = false, during = async () => {} } = {}) => {
   say = reply
   await $.prompt.submit({ text: 'x', wait: false, origin: { kind: 'composer' } })
+  if (isLate) {
+    // called at the end of a message: a step with no text comes first
+    say = ''
+    await step($)
+    say = reply
+  }
   await $.skill.prompt({ skill, text: 'Request: ' + request + '\n\nIf the request is empty', frontmatter: {}, source: 'plugin' })
   await during()
   await step($)
@@ -177,13 +183,13 @@ test('Copy keeps the buttons, Install rewrites the prompt and leaves new session
   const w = world(on)
   await run($, w)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'copy' })
+  await tap(ui, w, 'copy')
   expect(w.copied).toEqual(['desktop:' + TEXT])
   await ui.press({ key: 'install' })
   expect(w.ran.at(-1)?.slice(0, 3)).toEqual(['claude', 'plugin', 'install'])
   expect(await ui.find({ key: 'install' })).toBeUndefined()
   expect(await ui.find({ key: 'here' })).toBeUndefined()
-  await ui.press({ key: 'copy' })
+  await tap(ui, w, 'copy')
   expect(w.copied[1]).toContain('Use the mattpocock-skills:tdd skill.')
   await tap(ui, w, 'improve')
   expect(w.commands).toEqual(['skill-issue:prompt improve'])
@@ -285,6 +291,13 @@ test('Improve carries the run on: the same app, and Here takes both rounds out',
   expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
 })
 
+test('Here takes the run out when /prompt is called at the end of a message', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  await run($, w, { isLate: true })
+  await press($, w, 'here')
+  expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
+})
+
 test('Here keeps an answer given before /prompt in the same turn', async ($, on) => {
   const w = world(on, { rows: OLD })
   say = 'The bug is in auth.ts.'
@@ -303,17 +316,48 @@ test('Here keeps an answer given before /prompt in the same turn', async ($, on)
 test('a digit that begins a sentence goes back in the box', async ($, on) => {
   const w = world(on)
   await run($, w)
-  w.box = ['', ' things to change']
+  w.box = [' ', ' things to change']
   await press($, w, 'improve')
   expect(w.filled).toEqual(['3 things to change'])
   expect(w.commands).toEqual([])
+  // a click with a draft in the box acts at once
+  w.box = ['a longer draft']
+  await press($, w, 'copy')
+  expect(w.copied.length).toBe(1)
 })
 
 test('Copy writes the plan of a loop too', async ($, on) => {
   const w = world(on)
   await run($, w, { reply: 'Plan file: `~/.claude/plans/x.md`\n```\n- [ ] one\n```\n```\nRead the plan.\n```\n`cd ~ && claude -n "X"`' })
+  w.files.set('/home/me/.claude/plans/x.md', 'mine')
+  await press($, w, 'copy')
   await press($, w, 'copy')
   expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('- [ ] one\n')
+  expect(w.files.get('/home/me/.claude/plans/x.md.bak')).toBe('mine')
+  // changed in the next message without its plan: the plan still goes with it
+  w.files.delete('/home/me/.claude/plans/x.md')
+  await follow($, w, '```\nRead ~/.claude/plans/x.md.\n```\n`cd ~ && claude -n "X"`')
+  await press($, w, 'copy')
+  expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('- [ ] one\n')
+})
+
+test('Here keeps an earlier /prompt that only answered', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  await run($, w, { reply: 'Use X.' })
+  const kept = w.rows
+  await run($, w)
+  await press($, w, 'here')
+  expect(w.loaded.map(e => e.messages.length)).toEqual([kept.length])
+})
+
+test('a session inside the project, and a slash at the end, are not elsewhere', async ($, on) => {
+  const w = world(on)
+  w.cwd = '/home/me/Git/dock/src'
+  await run($, w, { reply: REPLY.replace('~/Git/dock', '~/Git/dock/') })
+  expect(await has($, 'here')).toBe(true)
+  w.cwd = '/home/me/Git/dock2'
+  await run($, w)
+  expect(await has($, 'here')).toBe(false)
 })
 
 test('a turn of another skill draws no buttons', async ($, on) => {

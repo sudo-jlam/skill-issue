@@ -65,7 +65,9 @@ export async function GET(request: Request): Promise<Response> {
           const r = await ask(`/audit/${s.id}`, init).catch(late)
           if (!r || r.status >= 500) isWhole = false
           if (!r?.ok) return null
-          const { audits } = ((await r.json().catch(late)) ?? {}) as { audits?: { slug: string; status: string }[] | null }
+          const page = await r.json().catch(late)
+          if (page === undefined) isWhole = false
+          const { audits } = (page ?? {}) as { audits?: { slug: string; status: string }[] | null }
           return AUDITS.every(a => (audits ?? []).some(x => x.slug === a && x.status === 'pass')) ? s : null
         }),
       )
