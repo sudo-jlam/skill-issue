@@ -15,8 +15,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 from run import HOME, REPO, TOOLS, Limit, stop
 
-# Series 3 (--set rental): written by a session that never saw the changes to the skill, opened after they were committed.
-SETS = {"studio": ("vague_tasks", "yoga studio"), "rental": ("holdout_tasks", "tool and equipment rental shop")}
+# Series 3 (--set rental) and 4 (--set bakery): each written by a session that never saw the changes to the skill, opened after they were committed.
+SETS = {"studio": ("vague_tasks", "yoga studio"), "rental": ("holdout_tasks", "tool and equipment rental shop"), "bakery": ("bakery_tasks", "neighbourhood bakery")}
 
 
 def use(name):
@@ -190,7 +190,7 @@ def one(name, arm, i, model, plugin):
         work = Path(tmp) / "work"
         shutil.copytree(APP, work, ignore=shutil.ignore_patterns("__pycache__"))
         git = lambda *args: git_in(work, *args)
-        (work / ".gitignore").write_text("__pycache__/\nstudio.json\nrental.json\n/.claude/\n")
+        (work / ".gitignore").write_text("__pycache__/\nstudio.json\nrental.json\nbakery.json\n/.claude/\n")
         git("init", "-q"), git("config", "user.name", "bench"), git("config", "user.email", "bench@example.com")
         git("add", "."), git("commit", "-qm", "start")
         start = git("rev-parse", "HEAD").strip()
