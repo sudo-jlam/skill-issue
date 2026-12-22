@@ -8,18 +8,29 @@ usage: benchmarks/vague.py OUT.jsonl [--runs 10] [--model claude-sonnet-5-6] [--
 Same sandbox and rules as run.py. In every arm the session has the AskUserQuestion tool. The owner is another model
 that knows the facts of the task and gives one only when asked, so an arm gets the facts by asking for them.
 """
-import argparse, concurrent.futures, json, random, re, shutil, statistics, subprocess, sys, tempfile, threading, time
+import argparse, concurrent.futures, importlib, json, random, re, shutil, statistics, subprocess, sys, tempfile, threading, time
 from collections import defaultdict
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 from run import HOME, REPO, TOOLS, Limit, stop
-from vague_tasks import APP, SOLUTION, TASKS
+
+# Series 3 (--set rental): written by a session that never saw the changes to the skill, opened after they were committed.
+SETS = {"studio": ("vague_tasks", "yoga studio"), "rental": ("holdout_tasks", "tool and equipment rental shop")}
+
+
+def use(name):
+    global APP, SOLUTION, TASKS, BUSINESS
+    module, BUSINESS = importlib.import_module(SETS[name][0]), SETS[name][1]
+    APP, SOLUTION, TASKS = module.APP, module.SOLUTION, module.TASKS
+
+
+use("studio")
 
 ARMS = ["raw", "raw+ask", "skill-issue"]
 ASK = "Ask me questions first if anything is unclear."
 LIMIT = re.compile(r"limit|overloaded|log ?in|authenticat|credit|\b(401|403|429|529)\b", re.I)
-OWNER = """You play the owner of a small yoga studio who asked an AI coding assistant for this: "{request}"
+OWNER = """You play the owner of a small {business} who asked an AI coding assistant for this: "{request}"
 
 What you have in mind. You have no other wishes:
 {facts}
@@ -47,7 +58,7 @@ def private(text):
 def owner(task, message, questions, notes):
     """Answers as the owner. questions: list of texts, or None for a plain reply."""
     shape = ("Reply with a JSON array of strings only, one answer per question, in order." if questions else "Reply with your message only.")
-    system = OWNER.format(request=task["request"], facts=task["facts"].strip(), shape=shape)
+    system = OWNER.format(business=BUSINESS, request=task["request"], facts=task["facts"].strip(), shape=shape)
     for _ in range(3):
         with tempfile.TemporaryDirectory() as tmp:
             p = subprocess.run(["claude", "-p", "--setting-sources", "project", "--model", "claude-sonnet-5-6", "--effort", "low", "--tools", "",
@@ -179,7 +190,7 @@ def one(name, arm, i, model, plugin):
         work = Path(tmp) / "work"
         shutil.copytree(APP, work, ignore=shutil.ignore_patterns("__pycache__"))
         git = lambda *args: git_in(work, *args)
-        (work / ".gitignore").write_text("__pycache__/\nstudio.json\n/.claude/\n")
+        (work / ".gitignore").write_text("__pycache__/\nstudio.json\nrental.json\n/.claude/\n")
         git("init", "-q"), git("config", "user.name", "bench"), git("config", "user.email", "bench@example.com")
         git("add", "."), git("commit", "-qm", "start")
         start = git("rev-parse", "HEAD").strip()
@@ -240,7 +251,7 @@ def prove_collect():
                 shutil.copytree(SOLUTION, work, dirs_exist_ok=True)
                 if place == "branch":
                     git("add", "."), git("commit", "-qm", "done"), git("checkout", "-q", "main")
-            passed = all(TASKS["cleanup"]["grade"](collect(work, start)).values())
+            passed = all(next(iter(TASKS.values()))["grade"](collect(work, start)).values())
             assert passed == (place != "nothing"), place
             print("finished work found in:", place)
 
@@ -297,9 +308,12 @@ def main():
     a.add_argument("--runs", type=int, default=10)
     a.add_argument("--model", default="claude-sonnet-5-6")
     a.add_argument("--jobs", type=int, default=6)
-    a.add_argument("--tasks", default=",".join(TASKS))
+    a.add_argument("--set", default="studio", choices=SETS)
+    a.add_argument("--tasks")
     a.add_argument("--arms", default=",".join(ARMS))
     a = a.parse_args()
+    use(a.set)
+    a.tasks = a.tasks or ",".join(TASKS)
     if a.prove or a.report:
         return (prove(), prove_collect()) if a.prove else report(a.out)
     done = {(r["task"], r["arm"], r["run"], r["model"]) for r in map(json.loads, a.out.read_text().splitlines())} if a.out.exists() else set()
