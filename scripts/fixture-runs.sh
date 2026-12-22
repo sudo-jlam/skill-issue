@@ -10,6 +10,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 real="$(command -v claude)"
 data="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/data/skill-issue-inline"
+rmdir "$data" 2>/dev/null || true # an empty leftover holds nothing
 if [ -e "$data" ]; then echo "$data exists; move it away first" >&2; exit 1; fi
 fx="$(mktemp -d)"
 out="$repo/evals/results/fixtures-$(date +%Y%m%d-%H%M%S)"
@@ -43,11 +44,15 @@ run() { # name, prompt
     "$real" -p --setting-sources project --plugin-dir "$repo" --output-format json --no-session-persistence --max-budget-usd 0.8 \
     --allowedTools Read Glob Grep Skill "Bash(claude plugin list:*)" "Bash(claude plugin details:*)" "Bash(uname:*)" "Bash(wc:*)" \
       "Bash(date:*)" "Bash(rg:*)" "Bash(ls:*)" "Bash(bash $repo/skills/skills/signals.sh:*)" "Bash($repo/skills/skills/signals.sh:*)" \
-    <<<"$2" ) > "$out/$1.json" 2>/dev/null || true
+    <<<"$2" ) > "$out/$1.json" 2> "$out/$1.err" || true
   jq -r '.result // ""' "$out/$1.json" > "$out/$1.md"
   printf '%s: $%s, ' "$1" "$(jq -r '.total_cost_usd // 0 | . * 1000 | round / 1000' "$out/$1.json")"
 }
-verdict() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1 (see $out/$1.md)"; fi; }
+failed=0
+# An empty or failed run is a FAIL: several checks only look for text that must be absent.
+verdict() {
+  if grep -q . "$out/$1.md" && jq -e '.is_error != true' "$out/$1.json" >/dev/null && eval "$2"; then echo "PASS $1"
+  else failed=1; echo "FAIL $1 (see $out/$1.md and $1.err)"; fi; }
 first_before() { # the first code fence comes before the first match of $2 in file $1
   awk -v pat="$2" '/```/ && !f { f = NR } $0 ~ pat && !s { s = NR } END { exit !(f && s && f < s) }' "$1"; }
 
@@ -75,3 +80,4 @@ for check in "${@:-first-run update setup-installed skills-7day}"; do
   done
 done
 echo "Outputs: $out"
+exit "$failed"

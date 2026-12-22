@@ -1,0 +1,26 @@
+schema_version: "1.1"
+name: app-small
+description: A small app with the mattpocock skills, short path
+tags: [flow]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt I want to build a small habit tracker app for myself. I have Matt Pocock's skills installed, use the right ones"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: starts-with-interview
+    type: regex
+    pattern: 'grill-with-docs|grill-me|grilling'
+  - name: names-build-step
+    type: regex
+    pattern: '/implement\b'
+  - name: short-path
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if the path fits a small one-person app: an interview first, then building; it does not require a spec and tickets published to an issue tracker, and it says what to run after this prompt.
+      FAIL otherwise.

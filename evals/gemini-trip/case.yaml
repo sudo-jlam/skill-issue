@@ -1,0 +1,49 @@
+schema_version: "1.1"
+name: gemini-trip
+description: Gemini app prompt for a trip
+tags: [targets]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt a prompt for gemini to plan a 4 day trip to lisbon with my parents, they walk slowly"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: no-claude-code-extras
+    type: regex
+    pattern: '```[\s\S]*?(\bClaude\b|CLAUDE\.md|ultracode|herdr|skills\.sh|/loop\b|/effort|\.claude/)[\s\S]*?```'
+    match: not_contains
+  - name: no-run-command
+    type: regex
+    pattern: '&& claude|claude -n|herdr-app'
+    match: not_contains
+  - name: goal-kept
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a 4-day Lisbon plan for a trip with parents who walk slowly, with the pace or walking limited.
+      FAIL otherwise.
+  - name: target-fit
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if a chat app can follow it as written: no local files, no commands, and it asks for or assumes what is missing (dates, budget, where they stay).
+      FAIL otherwise.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks Gemini to check facts that go out of date (opening hours, closures, transport), or gives another check the user can verify.
+      FAIL otherwise.

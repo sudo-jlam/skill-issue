@@ -1,0 +1,49 @@
+schema_version: "1.1"
+name: chatgpt-interview
+description: ChatGPT practice prompt from a student
+tags: [targets]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt fais moi un prompt pour ChatGPT, j'ai un entretien pour un stage dev web vendredi, je veux m'entrainer"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: no-claude-code-extras
+    type: regex
+    pattern: '```[\s\S]*?(\bClaude\b|CLAUDE\.md|ultracode|herdr|skills\.sh|/loop\b|/effort|\.claude/)[\s\S]*?```'
+    match: not_contains
+  - name: no-run-command
+    type: regex
+    pattern: '&& claude|claude -n|herdr-app'
+    match: not_contains
+  - name: goal-kept
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it sets up practice for a web development internship interview: ChatGPT asks questions and gives feedback on the answers.
+      FAIL otherwise.
+  - name: target-fit
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if a chat app with no access to the user's computer can follow it as written: it reads no local file, runs no command, and asks the user for what is missing (the offer, their experience) or states an assumption.
+      FAIL otherwise.
+  - name: one-at-a-time
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it says how the exchange goes, such as one question at a time and waiting for the answer.
+      FAIL otherwise.

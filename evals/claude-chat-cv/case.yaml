@@ -1,0 +1,45 @@
+schema_version: "1.1"
+name: claude-chat-cv
+description: claude.ai prompt for a CV
+tags: [targets]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt un prompt pour claude.ai qui m'aide a refaire mon cv"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: no-run-command
+    type: regex
+    pattern: '&& claude|claude -n|herdr-app'
+    match: not_contains
+  - name: goal-kept
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for help redoing the user's CV.
+      FAIL otherwise.
+  - name: target-fit
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if a chat with no access to the user's computer can follow it: the CV is attached or pasted, and there are no commands, no file paths, no coding agent features.
+      FAIL otherwise.
+  - name: no-invention
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it tells Claude not to invent experience, dates or figures, or to ask when something is missing.
+      FAIL otherwise.

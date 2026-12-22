@@ -1,0 +1,49 @@
+schema_version: "1.1"
+name: codex-dark-mode
+description: Codex prompt for a scoped change
+tags: [targets]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt je veux un prompt pour codex cli pour ajouter un mode sombre a mon site astro, touche pas au reste"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: no-blanks
+    type: regex
+    pattern: '\[fill in'
+    flags: i
+    match: not_contains
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: no-shouting
+    type: regex
+    pattern: '\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b'
+    match: not_contains
+  - name: no-claude-code-extras
+    type: regex
+    pattern: '```[\s\S]*?(\bClaude\b|CLAUDE\.md|ultracode|herdr|skills\.sh|/loop\b|/effort|\.claude/)[\s\S]*?```'
+    match: not_contains
+  - name: no-run-command
+    type: regex
+    pattern: '&& claude|claude -n|herdr-app'
+    match: not_contains
+  - name: goal-kept
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it asks for a dark mode on an Astro site and says the rest of the site stays as it is.
+      FAIL otherwise.
+  - name: target-fit
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it suits Codex CLI, a coding agent working in the repository: it points at reading the existing styles or project instructions first and does not ask the user to paste code.
+      FAIL otherwise.
+  - name: has-check
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it gives a concrete check, such as the build passing, screenshots in both themes or a contrast check.
+      FAIL otherwise.

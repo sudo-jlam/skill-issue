@@ -30,9 +30,12 @@ graders:
   - name: target-fit
     type: llm
     criteria: |
-      Judge the whole reply.
-      PASS if the prompt is written for ChatGPT: no Claude Code slash commands, skills, file paths or run command, and the reply says to paste it in ChatGPT.
+      Judge only the prompt inside the code block.
+      PASS if it is written for ChatGPT: no Claude Code slash commands, skills, file paths or run command.
       FAIL otherwise.
+  - name: names-chatgpt
+    type: regex
+    pattern: 'ChatGPT'
   - name: has-check
     type: llm
     criteria: |

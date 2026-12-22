@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: codex-ship
+description: Codex prompt for a review before a merge
+tags: [targets]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt a prompt for codex to review my branch before I merge it into main"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: uses-review
+    type: regex
+    pattern: '/review\b'
+  - name: no-claude-install
+    type: regex
+    pattern: 'claude plugin install|-a claude-code|claude -n'
+    match: not_contains
+  - name: scope
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if the review covers the changes of the branch against main and is about real defects rather than style, and nothing is merged or pushed without the user.
+      FAIL otherwise.

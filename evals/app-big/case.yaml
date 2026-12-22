@@ -1,0 +1,29 @@
+schema_version: "1.1"
+name: app-big
+description: A large app with the mattpocock skills, spec and tickets
+tags: [flow]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt je veux créer un saas de réservation pour salons de coiffure (comptes, paiement, sms, planning). j'ai les skills de mattpocock, lesquels et dans quel ordre ?"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: names-spec
+    type: regex
+    pattern: 'to-spec\b'
+  - name: names-tickets
+    type: regex
+    pattern: 'to-tickets\b'
+  - name: names-build-step
+    type: regex
+    pattern: '/implement(-spec)?\b'
+  - name: order
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if the order is clear and right: interview (or a map of decisions first), then spec, then tickets, then building ticket by ticket, and the prompt itself covers only the first step.
+      FAIL otherwise.
