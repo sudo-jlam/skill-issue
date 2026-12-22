@@ -114,10 +114,10 @@ export const lineTwo = (info: string, used: string[], gag: string, width: number
   return [{ text: '  ', tone: 'dim' }, ...join([[{ text: left > 1 ? info.slice(0, left - 1) + '…' : '', tone: 'dim' }], sk])]
 }
 
-// The re-attached skills without this plugin's own, which each do one job and end; null when no other is left
+// The re-attached skills without /prompt, which is done once its turn ends; setup and skills go on over several. Null when no other is left
 export const withoutOurs = (text: string) => {
   const [head = '', ...skills] = text.split(/^(?=### Skill: )/m)
-  const kept = skills.filter(s => !s.startsWith('### Skill: skill-issue:'))
+  const kept = skills.filter(s => !s.startsWith('### Skill: skill-issue:prompt\n'))
   return kept.length > 0 ? head + kept.join('') : null
 }
 
@@ -206,7 +206,8 @@ export const register: Register = (on, options) => {
     started(request)
     await show($, 1, 'Context')
     const usage = await $.session.usage().catch(() => undefined)
-    stay = usage?.promptCache?.isWarm && (usage.context.tokens ?? 0) > LONG ? warm : undefined
+    // Haiku writes worse prompts (docs/evals.md), so its long sessions still switch to Sonnet
+    stay = !/haiku/i.test(warm ?? '') && usage?.promptCache?.isWarm && (usage.context.tokens ?? 0) > LONG ? warm : undefined
     return { text: out.text + '\n\n' + (await context($, request, options)) }
   })
 
@@ -266,7 +267,8 @@ export const register: Register = (on, options) => {
       return { result: UNAVAILABLE }
     }
     await $.store.delete(key)
-    await $.store.set(key, { at: Date.now(), text: res.text })
+    // The server says when a skill page did not answer: the full list comes back within minutes
+    if (!res.text.includes('"partial":true')) await $.store.set(key, { at: Date.now(), text: res.text })
     const old = (await $.store.keys()).filter(k => k.startsWith('search:')).slice(0, -KEPT)
     for (const k of old) await $.store.delete(k)
     await noteSearch($, res.text)
@@ -331,7 +333,7 @@ export const register: Register = (on, options) => {
     const reply = ended()
     if (reply && e.reason === 'answer') {
       await offer($, reply).catch(() => {})
-      await shown($).catch(() => {})
+      await shown($, reply).catch(() => {})
     }
     return next(e)
   })

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { GET } from './api/search.ts'
 
-type Fake = { search: Record<string, string[]>; failing?: string[]; nullFiles?: string[]; status?: Record<string, number> }
+type Fake = { search: Record<string, string[]>; failing?: string[]; nullFiles?: string[]; status?: Record<string, number>; late?: string[] }
 
 // skills.sh as the function sees it: search hits by query, audits (Pass unless failing), SKILL.md files (null for some).
 function fakeSkillsSh(fake: Fake) {
@@ -19,7 +19,9 @@ function fakeSkillsSh(fake: Fake) {
       return json({ data: (fake.search[q] ?? []).map(id => ({ id, installs: 5000 })) })
     }
     const id = u.pathname.replace(/^\/api\/v1\/skills\/(audit\/)?/, '')
-    const status = fake.status?.[u.pathname.includes('/audit/') ? 'audit/' + id : id]
+    const page = u.pathname.includes('/audit/') ? 'audit/' + id : id
+    if (fake.late?.includes(page)) throw new DOMException('too slow', 'TimeoutError')
+    const status = fake.status?.[page]
     if (status) return new Response('{}', { status })
     if (u.pathname.includes('/audit/')) {
       const status = fake.failing?.includes(id) ? 'warn' : 'pass'
@@ -85,4 +87,19 @@ test('one skill page that fails loses that skill only, for five minutes', async 
   const res = await call('?q=git%20commit')
   assert.deepEqual((await res.json()).skills.map((s: { id: string }) => s.id), ['a/b/d'])
   assert.equal(res.headers.get('cache-control'), 'public, s-maxage=300')
+})
+
+test('a page past the deadline loses that page, not the answer, and the answer says it is partial', async () => {
+  fakeSkillsSh({ search: { 'write docs': ['a/b/docs', 'a/b/slow', 'a/b/mute'] }, late: ['audit/a/b/slow', 'a/b/mute'] })
+  const res = await call('?q=write%20docs')
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('cache-control'), 'public, s-maxage=300')
+  const body = await res.json()
+  assert.equal(body.partial, true)
+  assert.deepEqual(body.skills.map((s: { id: string }) => s.id), ['a/b/docs', 'a/b/mute'])
+})
+
+test('nothing found with a page missing is an error, not an empty answer', async () => {
+  fakeSkillsSh({ search: { 'write docs': ['a/b/slow'] }, late: ['audit/a/b/slow'] })
+  assert.equal((await call('?q=write%20docs')).status, 502)
 })

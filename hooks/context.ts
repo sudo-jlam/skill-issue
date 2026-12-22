@@ -33,7 +33,9 @@ const older = (text: string, days: number, now: number) => !(now - updated(text)
 const part = (name: string, text: string) => '<' + name + '>\n' + (text || 'none') + '\n</' + name + '>'
 
 // Marker files to write once the reply that shows their line is out
-let markers: Record<string, string> = {}
+let markers: Record<string, { text: string; shows: string }> = {}
+// The target of the last prompt: "improve" names none
+let last = 'claude-code'
 // What the running /prompt already has, so `load` does not answer it twice
 let given: string[] = []
 
@@ -56,7 +58,7 @@ async function state($: EngineInterface, profile: string, vendor: string, option
   markers = {}
   const { version } = JSON.parse(await $.fs.read($.plugin.root + '/.claude-plugin/plugin.json')) as { version: string }
   const seen = await get($, data + '/.version')
-  if (seen !== version) markers['.version'] = version
+  if (seen !== version) markers['.version'] = { text: version, shows: '' }
   if (seen && seen !== version) {
     out.push('Last line of the reply, in the reply language: "' + news(await get($, $.plugin.root + '/CHANGELOG.md'), version) + '"')
     // A copy refreshed before this version hides what the version corrected
@@ -65,12 +67,12 @@ async function state($: EngineInterface, profile: string, vendor: string, option
     }
   } else if (!profile && !(await $.fs.exists(data + '/.setup-tip'))) {
     out.push('When the prompt runs in Claude Code, last line of the reply, in the reply language: "Tip: /skill-issue:setup (about 2 min) fits prompts to how you work."')
-    markers['.setup-tip'] = ''
+    markers['.setup-tip'] = { text: '', shows: '/skill-issue:setup' }
   } else {
     const tip = data + '/.skills-tip'
     if (!(await $.fs.exists(tip)) || now - (await $.fs.stat(tip)).mtimeMs > 30 * DAY) {
       out.push('When the prompt runs in Claude Code, last line of the reply, in the reply language: "Tip: /skill-issue:skills shows which skills you use, which overlap and which you are missing."')
-      markers['.skills-tip'] = ''
+      markers['.skills-tip'] = { text: '', shows: '/skill-issue:skills' }
     }
   }
   if (options.refresh_docs !== false) {
@@ -87,8 +89,10 @@ async function state($: EngineInterface, profile: string, vendor: string, option
 export async function context($: EngineInterface, request: string, options: PluginOptions) {
   const data = await dataDir($)
   const root = $.plugin.root + '/skills/prompt/'
-  const vendor = /chat ?gpt|openai|codex|\bgpt/i.test(request) ? 'openai' : /gemini/i.test(request) ? 'google' : 'anthropic'
-  const isCode = vendor === 'anthropic' && !/claude\.ai|claude api|api claude/i.test(request)
+  const isImprove = /^improve$/i.test(request.trim())
+  if (!isImprove) last = /codex/i.test(request) ? 'codex' : /chat ?gpt|openai|\bgpt/i.test(request) ? 'openai' : /gemini/i.test(request) ? 'gemini' : /claude\.ai/i.test(request) ? 'claude-chat' : /claude api|api claude/i.test(request) ? 'claude-api' : 'claude-code'
+  const vendor = VENDOR[last] ?? 'anthropic'
+  const isCode = last === 'claude-code'
   const [profile, learned, learning, notes, target, native, grill] = await Promise.all([
     get($, data + '/profile.md'),
     get($, data + '/learned.md'),
@@ -97,9 +101,9 @@ export async function context($: EngineInterface, request: string, options: Plug
     isCode ? get($, root + 'targets/claude-code.md') : '',
     isCode ? get($, root + 'native.md') : '',
     // The Improve button: reading the file would stop on a permission question
-    /^improve$/i.test(request.trim()) ? get($, root + 'grill.md') : '',
+    isImprove ? get($, root + 'grill.md') : '',
   ])
-  given = [vendor, ...(isCode ? ['claude-code'] : [])]
+  given = ['notes-' + vendor, ...(isCode ? ['claude-code'] : [])]
   return [
     '# Context for this run',
     part('state', await state($, profile, vendor, options).catch(() => '')),
@@ -116,15 +120,16 @@ export async function load($: EngineInterface, types: string[], target: string) 
   const root = $.plugin.root + '/skills/prompt/'
   // An app prompt builds on the task file, and the catalog has its skills under #task
   const known = (types.includes('app') ? ['app', 'task'] : types).filter(t => TYPES.includes(t)).slice(0, 2)
+  if (TARGETS.includes(target)) last = target
   const vendor = VENDOR[target] ?? 'anthropic'
   const [files, where, native, notes, catalog] = await Promise.all([
     Promise.all(known.map(async t => part('type-' + t, await get($, root + 'types/' + t + '.md')))),
     TARGETS.includes(target) && !given.includes(target) ? get($, root + 'targets/' + target + '.md') : '',
     target === 'claude-code' && !given.includes(target) ? get($, root + 'native.md') : '',
-    given.includes(vendor) ? '' : own($, 'notes/' + vendor + '.md'),
+    given.includes('notes-' + vendor) ? '' : own($, 'notes/' + vendor + '.md'),
     own($, 'catalog.md'),
   ])
-  given = [...given, vendor, target]
+  given = [...given, 'notes-' + vendor, target]
   return [
     ...files,
     ...(where ? [part('target-' + target, where)] : []),
@@ -134,10 +139,10 @@ export async function load($: EngineInterface, types: string[], target: string) 
   ].join('\n\n')
 }
 
-// The reply is out: its line was shown, so the marker can say so.
-export async function shown($: EngineInterface) {
+// The reply is out: a marker is written only for a line it really shows.
+export async function shown($: EngineInterface, reply: string) {
   const data = await dataDir($)
   const due = markers
   markers = {}
-  for (const [file, text] of Object.entries(due)) await $.fs.write(data + '/' + file, text)
+  for (const [file, { text, shows }] of Object.entries(due)) if (reply.includes(shows)) await $.fs.write(data + '/' + file, text)
 }

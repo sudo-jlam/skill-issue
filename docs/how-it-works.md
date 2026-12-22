@@ -9,14 +9,14 @@
 
 | Button | What it does |
 |---|---|
-| Here | Puts the prompt in the input box and takes the work of `/prompt` out of the conversation, so Claude starts with a light context. When the turn did other work too, the conversation stays as it is. |
+| Here | Puts the prompt in the input box and takes the work of `/prompt` out of the conversation, so Claude starts with a light context. When the turn did other work too, the conversation stays as it is. Not shown when the prompt is for another project: use New session. |
 | Copy | Copies the prompt. First for ChatGPT, Codex, Gemini and claude.ai. |
 | Improve | A deeper round of questions, then a sharper prompt. |
 | New session | Opens Claude in the project's folder with the prompt already sent, at the effort and model it asks for. With the herdr terminal: a tab next to yours. |
-| Install | Shown when a better skill exists: installs it, then rewrites the prompt to use it. |
+| Install | Shown when a better skill exists: runs the install command shown in the reply, then rewrites the prompt to use it. |
 | Do it here | For another app's prompt: runs it in this session instead. |
 
-In a terminal, the digits 1 to 3 press Here, Copy and Improve while the box is empty; ctrl+x then Tab reaches the others, or click them. Type anything else to go on without them.
+In a terminal, the digits 1 to 3 press Here, Copy and Improve while the box is empty; ctrl+x then Tab reaches the others, or click them. Type anything else to go on without them; ask for a change ("make it shorter") and the new prompt gets its buttons too.
 
 The `/prompt` skill runs on Sonnet at low effort.
 

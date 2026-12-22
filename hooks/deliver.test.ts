@@ -57,8 +57,10 @@ test('a herdr tab opens in this session space, right after its tab', () => {
 })
 
 const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr = false, exists = [] as string[] } = {}) => {
-  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], commands: [] as string[], loaded: [] as any[] }
-  mock.clock(on, { now: Date.parse('2026-12-22T02:35:00Z') })
+  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], clock: undefined as unknown as ReturnType<typeof mock.clock> }
+  w.clock = mock.clock(on, { now: Date.parse('2026-12-22T02:35:00Z') })
+  on('session.cwd', () => ({ value: w.cwd }))
+  on('prompt.read', () => ({ value: { text: w.box.shift() ?? '', cursor: 0 } }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
   on('fs.exists', (_: any, e: any) => ({ value: w.files.has(e.path) }))
   on('fs.read', (_: any, e: any) => {
@@ -80,7 +82,7 @@ const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr
   on('tool.call', () => ({ result: {} }))
   on('process.run', (_: any, e: any) => {
     w.ran.push(e.argv)
-    const said = e.argv[2]?.includes('HOME') ? '/home/me' : e.argv[2]?.includes('HC_') ? (isHerdr ? 't9' : '') : e.argv[1] === 'ls' ? LISTING : e.argv[2] === 'tab.new' ? '{"tab": "new1"}' : ''
+    const said = e.argv[2]?.includes('command -v') ? '/bin/claude\n' : e.argv[2]?.includes('HOME') ? '/home/me' : e.argv[2]?.includes('HC_') ? (isHerdr ? 't9' : '') : e.argv[1] === 'ls' ? LISTING : e.argv[2] === 'tab.new' ? '{"tab": "new1"}' : ''
     return { value: { exitCode: 0, stdout: said, stderr: '' } }
   })
   on('command.run', (_: any, e: any) => (w.commands.push(e.command + ' ' + e.args), { text: '' }))
@@ -90,16 +92,22 @@ const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr
   } as any)
   return w
 }
+// A press by digit waits a moment for more typing
+const tap = async (ui: any, w: { clock: ReturnType<typeof mock.clock> }, key: string) => {
+  const done = ui.press({ key })
+  for (let i = 0; i < 5; i++) await w.clock.advance(100)
+  await done
+}
 let say = REPLY
 let steps: string[] = []
 const step = async ($: any) => {
   for await (const _ of $.turn.step({ turnId: 'u', index: 0, model: 'sonnet', effort: 'low', messageCount: 1 }) as any);
 }
 // Typed first the submission names the command, called at the end of a message it does not: both raise skill.prompt.
-const run = async ($: any, w: ReturnType<typeof world>, { reply = REPLY, skill = 'skill-issue:prompt', during = async () => {} } = {}) => {
+const run = async ($: any, w: ReturnType<typeof world>, { reply = REPLY, skill = 'skill-issue:prompt', request = 'x', during = async () => {} } = {}) => {
   say = reply
   await $.prompt.submit({ text: 'x', wait: false, origin: { kind: 'composer' } })
-  await $.skill.prompt({ skill, text: 'Request: x\n\nIf the request is empty', frontmatter: {}, source: 'plugin' })
+  await $.skill.prompt({ skill, text: 'Request: ' + request + '\n\nIf the request is empty', frontmatter: {}, source: 'plugin' })
   await during()
   await step($)
   w.rows = [...w.rows, { role: 'user', text: 'x', toolUses: [], handle: 'h3' } as any, { role: 'assistant', text: reply, toolUses: [], handle: 'h4' } as any]
@@ -113,7 +121,7 @@ for (const surface of ['terminal', 'desktop', 'vscode'] as const) {
     await run($, w)
     expect(w.files.get('/data/prompts/dock-fix-12220235.md')).toBe(TEXT + '\n')
     const ui = await $.ui.mount({ ...BAND, surface })
-    await ui.press({ key: 'here' })
+    await tap(ui, w, 'here')
     expect(w.filled).toEqual([TEXT])
     expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
@@ -132,7 +140,7 @@ test('Here leaves the conversation alone when the turn held other work or anothe
     w.rows = OLD
     await run($, w, { during: during as any })
     const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-    await ui.press({ key: 'here' })
+    await tap(ui, w, 'here')
     await ui.unmount()
   }
   expect(w.filled.length).toBe(3)
@@ -148,6 +156,7 @@ test('New session opens a terminal, or a tab in herdr', async ($, on) => {
   const argv = w.ran.at(-1) ?? []
   expect(argv[1]).toContain('scripts/launch.sh')
   expect(argv[2]).toContain("--effort 'high'")
+  expect(argv[2]).toContain("&& '/bin/claude' -n")
   expect(w.loaded).toEqual([])
 })
 
@@ -171,12 +180,12 @@ test('Copy keeps the buttons, Install rewrites the prompt and leaves new session
   await ui.press({ key: 'copy' })
   expect(w.copied).toEqual(['desktop:' + TEXT])
   await ui.press({ key: 'install' })
-  expect(w.ran[0]?.slice(0, 3)).toEqual(['claude', 'plugin', 'install'])
+  expect(w.ran.at(-1)?.slice(0, 3)).toEqual(['claude', 'plugin', 'install'])
   expect(await ui.find({ key: 'install' })).toBeUndefined()
   expect(await ui.find({ key: 'here' })).toBeUndefined()
   await ui.press({ key: 'copy' })
   expect(w.copied[1]).toContain('Use the mattpocock-skills:tdd skill.')
-  await ui.press({ key: 'improve' })
+  await tap(ui, w, 'improve')
   expect(w.commands).toEqual(['skill-issue:prompt improve'])
   await ui.unmount()
 })
@@ -186,7 +195,7 @@ test('a delivery writes the plan of a loop, and keeps the file that was there', 
   await run($, w, { reply: 'Plan file: `~/.claude/plans/x.md`\n```\n- [ ] one\n```\n```\nRead the plan.\n```\n`cd ~ && claude -n "X"`' })
   expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('old')
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  await ui.press({ key: 'here' })
+  await tap(ui, w, 'here')
   await ui.unmount()
   expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('- [ ] one\n')
   expect(w.files.get('/home/me/.claude/plans/x.md.bak')).toBe('old')
@@ -199,6 +208,114 @@ test('only what is safe to press by accident has a digit, the best choice first'
   expect(of({ isAppNamed: false })).toEqual(['1 here', '2 copy', '3 improve'])
 })
 
+const press = async ($: any, w: ReturnType<typeof world>, key: string) => {
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await tap(ui, w, key)
+  await ui.unmount()
+}
+const has = async ($: any, key: string) => {
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const found = await ui.find({ key })
+  await ui.unmount()
+  return found !== undefined
+}
+// A message after the run, without the skill
+const follow = async ($: any, w: ReturnType<typeof world>, reply: string) => {
+  say = reply
+  await $.prompt.submit({ text: 'make it shorter', wait: false, origin: { kind: 'composer' } })
+  await step($)
+  w.rows = [...w.rows, { role: 'user', text: 'make it shorter' }, { role: 'assistant', text: reply }]
+  await $.turn.complete({ turnId: 'u', reason: 'answer', answer: reply, durationMs: 0, isAborted: false })
+}
+
+test('a run command inside the prompt is not the one that opens it', () => {
+  const reply = '```\nRun `cd ~/work && claude -p --model haiku`.\n```\n`cd ~/Git/app && claude -n "Batch" --effort high`'
+  expect(parse(reply)).toMatchObject({ folder: '~/Git/app', name: 'Batch', effort: 'high', model: undefined })
+})
+
+test('a skill goes after a command that opens the prompt', () => {
+  expect(withSkill('/goal npm test exits 0', 'tdd', { argv: [], plugin: 'p', isCommand: false })).toBe('/goal npm test exits 0\n\nUse the p:tdd skill.')
+  expect(withSkill('/goal x', 'y', { argv: [], isCommand: true })).toMatch(/^\/goal x\n\nRead the SKILL.md of the y skill/)
+})
+
+test('a prompt for another project is not offered here', async ($, on) => {
+  const w = world(on)
+  w.cwd = '/home/me/Git/site'
+  await run($, w)
+  expect(await has($, 'here')).toBe(false)
+  expect(await has($, 'launch')).toBe(true)
+  await run($, w, { reply: REPLY.replace('~/Git/dock', '~') })
+  expect(await has($, 'here')).toBe(true)
+})
+
+test('Here keeps plan mode', async ($, on) => {
+  const w = world(on)
+  await run($, w, { reply: REPLY.replace('--effort high', '--permission-mode plan') })
+  await press($, w, 'here')
+  expect(w.filled).toEqual(['/plan ' + TEXT])
+})
+
+test('a prompt changed in the next message has its buttons, and Here takes both rounds out', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  await run($, w)
+  await follow($, w, REPLY.replace('Fix the dock.', 'Fix it.'))
+  expect(await has($, 'copy')).toBe(true)
+  await press($, w, 'here')
+  expect(w.filled[0]).toContain('Fix it.')
+  expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
+})
+
+test('an ordinary answer after the run has no buttons, even with a code block', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  await run($, w)
+  await follow($, w, '```\nnpm test\n```')
+  expect(await has($, 'copy')).toBe(false)
+})
+
+test('Improve carries the run on: the same app, and Here takes both rounds out', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  const chat = '```\nPlan my meals.\n```\nPaste it in ChatGPT.'
+  await run($, w, { reply: chat, request: 'a prompt for ChatGPT' })
+  await press($, w, 'improve')
+  await run($, w, { reply: chat, request: 'improve' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ key: 'here' }))?.props.hotkey).toBe('3')
+  await tap(ui, w, 'here')
+  await ui.unmount()
+  expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
+})
+
+test('Here keeps an answer given before /prompt in the same turn', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  say = 'The bug is in auth.ts.'
+  await $.prompt.submit({ text: 'explain, then /prompt', wait: false, origin: { kind: 'composer' } })
+  await step($)
+  await $.skill.prompt({ skill: 'skill-issue:prompt', text: 'Request: x\n\nIf the request is empty', frontmatter: {}, source: 'plugin' })
+  say = REPLY
+  await step($)
+  w.rows = [...w.rows, { role: 'user', text: 'x' }, { role: 'assistant', text: REPLY }]
+  await $.turn.complete({ turnId: 'u', reason: 'answer', answer: REPLY, durationMs: 0, isAborted: false })
+  await press($, w, 'here')
+  expect(w.filled.length).toBe(1)
+  expect(w.loaded).toEqual([])
+})
+
+test('a digit that begins a sentence goes back in the box', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  w.box = ['', ' things to change']
+  await press($, w, 'improve')
+  expect(w.filled).toEqual(['3 things to change'])
+  expect(w.commands).toEqual([])
+})
+
+test('Copy writes the plan of a loop too', async ($, on) => {
+  const w = world(on)
+  await run($, w, { reply: 'Plan file: `~/.claude/plans/x.md`\n```\n- [ ] one\n```\n```\nRead the plan.\n```\n`cd ~ && claude -n "X"`' })
+  await press($, w, 'copy')
+  expect(w.files.get('/home/me/.claude/plans/x.md')).toBe('- [ ] one\n')
+})
+
 test('a turn of another skill draws no buttons', async ($, on) => {
   const w = world(on)
   await run($, w, { skill: 'skill-issue:setup' })
@@ -209,7 +326,7 @@ test('the filled prompt runs its one turn at the effort and model it asks for', 
   const w = world(on)
   await run($, w)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  await ui.press({ key: 'here' })
+  await tap(ui, w, 'here')
   await ui.unmount()
   steps = []
   await $.prompt.submit({ text: TEXT + ' And the tray.', wait: false, origin: { kind: 'composer' } } as any)

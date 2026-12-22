@@ -25,7 +25,7 @@ The user waits while this runs: aim for the first question within 15 seconds and
 
 What every run needs is at the end of this message, under "Context for this run": the state, the profile, learned.md, the notes, the Claude Code target file and native features, and the level effects. Pick the target and the one or two types that fit (tables below) and call `mcp__skill-issue__load` with them: it answers the type files, the target file when it is not already here, and the catalog lines.
 
-No "Context for this run" at the end: the plugin's hooks are off in this session. Then use the Read tool, one call per file in one message: targets/<target>.md, types/<type>.md, native.md and notes/<vendor>.md (anthropic, openai or google) under ${CLAUDE_SKILL_DIR}, profile.md and learned.md in ${CLAUDE_PLUGIN_DATA}; Grep `#<type>` in catalog.md; and end the reply with one line saying to copy the prompt.
+No "Context for this run" at the end: the plugin's hooks are off in this session. Then use the Read tool, one call per file in one message: targets/<target>.md, types/<type>.md, native.md and notes/<vendor>.md (anthropic, openai or google) under ${CLAUDE_SKILL_DIR}, profile.md and learned.md in ${CLAUDE_PLUGIN_DATA}; Grep `#<type>` in catalog.md; and end the reply with one line saying to copy the prompt, and a loop's plan into its file.
 
 In the same message as that call: read the files the request or the conversation names, and ask the questions of step 2 when there are any. After it, write the prompt; nothing else is left to load.
 
@@ -111,13 +111,14 @@ Show, in this order:
    - one line per choice: the summary, then one line per important part of the prompt saying why it is there.
    - none: nothing.
 4. When a missing source (profile, notes) changed the prompt, one line saying so; otherwise nothing about it.
-5. When step 3 found a better skill that is not installed, even when the user asked for a short reply: one line with its name, what it adds, its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
+5. When step 3 found a better skill that is not installed, even when the user asked for a short reply: one line with its name, what it adds, the install command of its catalog line as inline code (the Install button runs it; `claude plugin install` brings the author's whole plugin, so say that), its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
 6. The line the state part gives, when there is one.
 
 This reply is the last message, and it calls no tool: text before a tool call can stay hidden from the user. When it ends, the plugin saves the prompt and shows buttons under it (Here, New session, Copy, Improve, Install), so the reply explains no delivery step.
 
 ## Afterwards
 
+- The user asks for a change to the prompt ("make it shorter"): deliver the whole new prompt as in step 4, block first and run command under it, so it gets its buttons too.
 - The request is only "improve", and this conversation holds a prompt from an earlier run: follow the improve part of the context (hooks off: [grill.md](grill.md)) on that prompt instead of steps 1 to 3, then deliver.
 - The user answers the prompt with a delivery in words ("copy it", "launch it", "send it to <session>"): do it, with the text exactly as shown.
 - The user corrects how prompts are written, in words meant to last ("always", "never", "from now on"): add one rule under `## Avoid` in `${CLAUDE_PLUGIN_DATA}/learned.md` (create it from the layout in [learning.md](learning.md)) and say "Learned: <rule> (tell me if that's wrong)." A correction about this one prompt changes only this prompt.

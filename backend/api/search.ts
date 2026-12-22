@@ -31,6 +31,12 @@ async function describe(id: string, init: RequestInit): Promise<string | undefin
 const json = (body: unknown, status: number, cache: string) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': cache } })
 
+// Past the deadline one page is lost, not the answer. A 429 still ends it all.
+const late = (e: unknown) => {
+  if ((e as Error)?.name !== 'TimeoutError' && (e as Error)?.name !== 'AbortError') throw e
+  return undefined
+}
+
 export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams
   // Any other parameter would make a new CDN cache key, so each request would reach skills.sh
@@ -56,10 +62,10 @@ export async function GET(request: Request): Promise<Response> {
       const candidates = (body.data ?? []).filter(s => s.id.split('/').length === 3 && (s.installs ?? 0) >= MIN_INSTALLS)
       const passed = await Promise.all(
         candidates.map(async s => {
-          const r = await ask(`/audit/${s.id}`, init)
-          if (r.status >= 500) isWhole = false
-          if (!r.ok) return null
-          const { audits } = (await r.json()) as { audits?: { slug: string; status: string }[] | null }
+          const r = await ask(`/audit/${s.id}`, init).catch(late)
+          if (!r || r.status >= 500) isWhole = false
+          if (!r?.ok) return null
+          const { audits } = ((await r.json().catch(late)) ?? {}) as { audits?: { slug: string; status: string }[] | null }
           return AUDITS.every(a => (audits ?? []).some(x => x.slug === a && x.status === 'pass')) ? s : null
         }),
       )
@@ -71,7 +77,7 @@ export async function GET(request: Request): Promise<Response> {
     const skills = await Promise.all(
       top.map(async s => {
         const [owner, repo, skill] = s.id.split('/')
-        const description = await describe(s.id, init)
+        const description = await describe(s.id, init).catch(late)
         if (description === undefined) isWhole = false
         return {
           id: s.id,
@@ -84,8 +90,10 @@ export async function GET(request: Request): Promise<Response> {
       }),
     )
     // a renamed or retired skill says so in its description
+    // Nothing found and a page missing says nothing about the need: nobody caches it
+    if (skills.length === 0 && !isWhole) return json({ error: 'skills.sh did not answer in time' }, 502, 'no-store')
     const live = skills.filter(s => !/^deprecated/i.test(s.description ?? '')).slice(0, 5)
-    return json({ query: q, source: 'skills.sh', audits: 'Gen Agent Trust Hub, Socket and Snyk all Pass', skills: live }, 200, isWhole ? DAY : SHORT)
+    return json({ query: q, source: 'skills.sh', audits: 'Gen Agent Trust Hub, Socket and Snyk all Pass', skills: live, ...(isWhole ? {} : { partial: true }) }, 200, isWhole ? DAY : SHORT)
   } catch (e) {
     return json({ error: String(e) }, 502, 'no-store')
   }

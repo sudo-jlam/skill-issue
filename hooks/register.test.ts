@@ -117,7 +117,7 @@ const step = async ($: any, index: number, answer = '') => {
 }
 function steps(on: any) {
   on('turn.step', async function* (_: any, e: any) {
-    return { turnId: e.turnId, index: e.index, answer: '```\nx\n```', toolUses: [], stopReason: 'end_turn', usage: null }
+    return { turnId: e.turnId, index: e.index, answer: '```\nx\n```\nTip: /skill-issue:setup', toolUses: [], stopReason: 'end_turn', usage: null }
   } as any)
 }
 
@@ -170,9 +170,21 @@ test('a request for another app gets that vendor notes, and none of the Claude C
   expect(text).toContain('shipped notes/openai.md')
   expect(text).not.toContain('targets/claude-code.md')
   // the model picked another target than the request named: its files and notes come with load
+  expect(JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: ['task'], target: 'openai' }))).toContain('shipped targets/openai.md')
   const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: ['task'], target: 'gemini' }))
   expect(out).toContain('shipped targets/gemini.md')
   expect(out).toContain('shipped notes/google.md')
+  // Improve names no app: it keeps the last one
+  const again = await $.skill.prompt({ skill: 'skill-issue:prompt', text: 'Request: improve\n\nIf the request is empty, ask.', frontmatter: {}, source: 'plugin' })
+  expect(again.text).toContain('shipped notes/google.md')
+  expect(again.text).not.toContain('targets/claude-code.md')
+})
+
+test('a tip the reply left out is offered again', async ($, on) => {
+  const { w } = await start($, on, 'a prompt for ChatGPT', { '.version': '0.8.0', '.setup-tip': '' })
+  await step($, 0)
+  await over($)
+  expect(w.files.has('.skills-tip')).toBe(false)
 })
 
 test('an update shows its line, drops the refreshed copies and marks the version once the reply is out', async ($, on) => {
@@ -208,8 +220,8 @@ test('the catalog keeps the first skill of a need whole and names the others', (
 })
 
 test('a finished run is left out of the skills put back after a compaction', () => {
-  const both = 'Skills used:\n### Skill: skill-issue:prompt\nlong\n### Skill: tdd\nred\n'
-  expect(withoutOurs(both)).toBe('Skills used:\n### Skill: tdd\nred\n')
+  const both = 'Skills used:\n### Skill: skill-issue:prompt\nlong\n### Skill: skill-issue:setup\nask\n### Skill: tdd\nred\n'
+  expect(withoutOurs(both)).toBe('Skills used:\n### Skill: skill-issue:setup\nask\n### Skill: tdd\nred\n')
   expect(withoutOurs('Skills used:\n### Skill: skill-issue:prompt\nlong')).toBe(null)
 })
 
@@ -267,8 +279,8 @@ test('a query that looks like a path, an address or the request itself is not se
   expect(urls).toEqual([SEARCH_URL + '?q=ui%2Fux%20design'])
 })
 
-for (const [tokens, isWarm, model] of [[150_000, true, 'opus'], [150_000, false, 'sonnet'], [40_000, true, 'sonnet']] as const) {
-  test('a conversation of ' + tokens + ' tokens, cache ' + (isWarm ? 'warm' : 'cold') + ': /prompt runs on ' + model, async ($, on) => {
+for (const [from, tokens, isWarm, model] of [['opus', 150_000, true, 'opus'], ['opus', 150_000, false, 'sonnet'], ['opus', 40_000, true, 'sonnet'], ['haiku', 150_000, true, 'sonnet']] as const) {
+  test('a conversation on ' + from + ' of ' + tokens + ' tokens, cache ' + (isWarm ? 'warm' : 'cold') + ': /prompt runs on ' + model, async ($, on) => {
     const asked: string[] = []
     on('session.usage', () => ({ value: { context: { tokens, window: 1_000_000 }, rateLimits: [], promptCache: { isWarm, ttl: '1h' } } }) as any)
     on('turn.step', async function* (_: any, e: any) {
@@ -281,11 +293,11 @@ for (const [tokens, isWarm, model] of [[150_000, true, 'opus'], [150_000, false,
       for await (const _ of $.turn.step({ turnId: 't', index: 0, model: m, effort: 'low', messageCount: 1 }) as any);
     }
     await $.prompt.submit({ text: 'hi', wait: false, origin: { kind: 'composer' } })
-    await once('opus')
+    await once(from)
     await $.prompt.submit({ text: 'x', wait: false, origin: { kind: 'composer' } })
     await $.skill.prompt({ skill: 'skill-issue:prompt', text: 'Request: x', frontmatter: {}, source: 'plugin' })
     await once('sonnet')
-    expect(asked).toEqual(['opus', model])
+    expect(asked).toEqual([from, model])
     expect(w.removed).toEqual([])
   })
 }

@@ -13,6 +13,15 @@ const mark = (row?: Row) => (row ? row.role + ':' + row.text : '')
 let isAppNamed = false
 let before: Before | undefined
 let isOurs = false
+// The turn already answered something before /prompt started
+let hasStepped = false
+// The last reply was ours: the message after it may ask for a change to the prompt ("make it shorter")
+let isAfter = false
+let isFollowing = false
+// The last prompt had a run command, so a changed one has it too
+let wasCode = false
+// Improve carries the run on: Here then takes both rounds out
+let isImproving = false
 export const running = () => isOurs
 let answer = ''
 // What the filled prompt asks for, until its own turn ends
@@ -40,13 +49,15 @@ export const blocks = (reply: string) => {
   return found
 }
 
-const RUN = /`cd ("[^"`]+"|[^\s`]+) && claude([^`]*)`/
+const RUN = /`cd ("[^"`]+"|[^\s`]+) && claude([^`]*)`/g
+// The run command stands outside the blocks: a prompt can hold one of its own
+const runLine = (reply: string, all: Block[]) => [...reply.matchAll(RUN)].find(m => !all.some(b => m.index >= b.start && m.index < b.end))
 const pick = (text: string, re: RegExp) => text.match(re)?.[1]
 
 // All the buttons need, read from the reply the person sees, so the model types nothing twice.
 export const parse = (reply: string): Omit<Ready, 'path'> | null => {
   const all = blocks(reply)
-  const run = reply.match(RUN)
+  const run = runLine(reply, all)
   // The prompt sits right above the run command; without one (another app) it is the longest block.
   const above = run ? all.filter(b => b.end <= (run.index ?? 0)).pop() : undefined
   const prompt = above ?? [...all].sort((a, b) => b.text.length - a.text.length)[0]
@@ -86,14 +97,16 @@ export const installOf = (skill: string, sources: string[]): Install | undefined
 
 export const withSkill = (text: string, name: string, how: Install) => {
   const full = (how.plugin ? how.plugin + ':' : '') + name
+  // A command runs only at the start of a message, so it stays first
+  if (text.startsWith('/')) return text + '\n\n' + (how.isCommand ? 'Read the SKILL.md of the ' + full + ' skill first and follow it.' : 'Use the ' + full + ' skill.')
   return how.isCommand ? '/' + full + ' ' + text : 'Use the ' + full + ' skill.\n\n' + text
 }
 
 const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
 const args = (r: Ready) => ['claude', '-n', r.name, ...(r.model ? ['--model', r.model] : []), ...(r.effort ? ['--effort', r.effort] : []), ...(r.isPlanMode ? ['--permission-mode', 'plan'] : [])]
 const shellPath = (p: string) => (p === '~' ? '"$HOME"' : p.startsWith('~/') ? '"$HOME"' + quote(p.slice(1)) : quote(p))
-export const command = (r: Ready) =>
-  ['cd', shellPath(r.folder ?? '~'), '&&', ...args(r).map((a, i) => (i === 0 || a.startsWith('-') ? a : quote(a))), '"$(cat ' + quote(r.path) + ')"'].join(' ')
+export const command = (r: Ready, claude?: string) =>
+  ['cd', shellPath(r.folder ?? '~'), '&&', ...args(r).map((a, i) => (i === 0 ? (claude ? quote(claude) : a) : a.startsWith('-') ? a : quote(a))), '"$(cat ' + quote(r.path) + ')"'].join(' ')
 
 // This session's tab in herdr's own listing: the new one opens right after it
 export const place = (listing: string, terminal: string) => {
@@ -108,9 +121,11 @@ export const place = (listing: string, terminal: string) => {
 async function dataDir($: EngineInterface) {
   return (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA ?? ''
 }
+// Undefined when the home folder is unknown, as on Windows without sh
 async function absolute($: EngineInterface, path: string) {
   if (!path.startsWith('~')) return path
-  return (await $.process.run(['sh', '-c', 'printf %s "$HOME"'])).stdout + path.slice(1)
+  const home = (await $.process.run(['sh', '-c', 'printf %s "$HOME"']).catch(() => undefined))?.stdout
+  return home ? home + path.slice(1) : undefined
 }
 
 export async function submitted($: EngineInterface, e: PromptSubmitInput) {
@@ -123,41 +138,58 @@ export async function submitted($: EngineInterface, e: PromptSubmitInput) {
   isOurs = false
   answer = ''
   boost = undefined
+  hasStepped = false
   // Sent as filled, or edited after its opening words: still this prompt
   if (next && e.text.trim().startsWith(next.text.slice(0, 80))) boost = next
   next = undefined
+  isFollowing = isAfter && !boost
+  isAfter = false
+  // One run in several messages: the rows counted before the first one still hold
+  if (isImproving || isFollowing) return
   const rows = await $.session.messages({ id: await $.session.id() }).catch(() => undefined)
   before = Array.isArray(rows) ? { count: rows.length, last: mark(rows.at(-1)) } : undefined
 }
 
 export function started(request: string) {
   isOurs = true
-  isAppNamed = /chat ?gpt|openai|\bgpt|codex|gemini|claude\.ai|\bapi\b/i.test(request)
+  wasCode = false
+  isFollowing = false
+  if (hasStepped) before = undefined
+  if (!isImproving) isAppNamed = /chat ?gpt|openai|\bgpt|codex|gemini|claude\.ai|\bapi\b/i.test(request)
+  isImproving = false
 }
 
 // The turn did work besides /prompt's own reading: taking the run out would take that work with it.
 export function worked(tool: string) {
-  if (/^(Edit|Write|NotebookEdit|Agent)$/.test(tool) || (!isOurs && /^(Bash|REPL)$/.test(tool))) before = undefined
+  if (/^(Edit|Write|NotebookEdit|Agent|mcp__(?!skill-issue__).*)$/.test(tool) || (!isOurs && /^(Bash|REPL)$/.test(tool))) before = undefined
 }
 
 export function stepped(text: string) {
-  if (isOurs && blocks(text).length > 0) answer = text
+  hasStepped = true
+  const all = blocks(text)
+  // A changed prompt comes back the way /prompt delivers one: its block first, or its run command
+  if (all.length > 0 && (isOurs || (isFollowing && (runLine(text, all) || (!wasCode && /^\s*(`{3}|~{3})/.test(text)))))) answer = text
 }
 
 export function ended() {
   boost = undefined
-  const was = isOurs
+  isAfter = isOurs || (isFollowing && answer !== '')
+  if (isFollowing && !answer) before = undefined
   isOurs = false
-  return was ? answer : ''
+  isFollowing = false
+  return isAfter ? answer : ''
 }
 
 export async function offer($: EngineInterface, reply: string) {
   const found = parse(reply)
   if (!found) return
+  wasCode = !!found.folder
   const stamp = new Date(await $.clock.now()).toISOString().slice(5, 16).replace(/\D/g, '')
   const path = (await dataDir($)) + '/prompts/' + slug(found.name) + '-' + stamp + '.md'
   await $.fs.write(path, found.text + '\n')
-  await update($, ready, () => ({ ...found, path, isAppNamed }))
+  // A prompt for another project names that project's files. The home folder means no project.
+  const isElsewhere = !!found.folder && found.folder !== '~' && (await absolute($, found.folder)) !== (await $.session.cwd().catch(() => undefined))
+  await update($, ready, () => ({ ...found, path, isAppNamed, isElsewhere: isElsewhere || undefined }))
 }
 
 type Press = { surface: 'terminal' | 'desktop' | 'mobile' | 'vscode' }
@@ -171,6 +203,7 @@ async function copy($: EngineInterface, text: string, { surface }: Press, said: 
 async function savePlan($: EngineInterface, r: Ready) {
   if (!r.plan) return
   const path = await absolute($, r.plan.path)
+  if (!path) return $.ui.toast('Plan not saved: copy it from the reply to ' + r.plan.path)
   if (await $.fs.exists(path)) await $.fs.write(path + '.bak', await $.fs.read(path))
   await $.fs.write(path, r.plan.text + '\n')
 }
@@ -193,9 +226,10 @@ async function here($: EngineInterface, r: Ready, press: Press) {
   await savePlan($, r)
   await clearRun($)
   // /effort and /model would save a new default for every later session: this turn alone gets them
-  next = { text: r.text, effort: r.effort, model: r.model }
-  const box = await $.prompt.fill({ text: r.text })
-  if (!box.isFilled) await copy($, r.text, press, 'Copied: paste it in the box')
+  const text = (r.isPlanMode ? '/plan ' : '') + r.text
+  next = { text, effort: r.effort, model: r.model }
+  const box = await $.prompt.fill({ text })
+  if (!box.isFilled) await copy($, text, press, 'Copied: paste it in the box')
   await update($, ready, () => null)
 }
 
@@ -218,9 +252,11 @@ async function herdr($: EngineInterface, r: Ready, folder: string) {
 async function launch($: EngineInterface, r: Ready, press: Press) {
   await savePlan($, r)
   const folder = await absolute($, r.folder ?? '~')
+  // A new terminal does not always find claude: this session's PATH does
+  const claude = (await $.process.run(['sh', '-c', 'command -v claude']).catch(() => undefined))?.stdout.trim()
   const isOpen =
-    (await herdr($, r, folder).catch(() => false)) ||
-    (await $.process.run(['sh', $.plugin.root + '/scripts/launch.sh', command(r)]).catch(() => undefined))?.exitCode === 0
+    (folder !== undefined && (await herdr($, r, folder).catch(() => false))) ||
+    (await $.process.run(['sh', $.plugin.root + '/scripts/launch.sh', command(r, claude)]).catch(() => undefined))?.exitCode === 0
   if (isOpen) $.ui.toast('Claude starts in ' + r.folder)
   else await copy($, command(r), press, 'No terminal found. Command copied: paste it in one')
   await update($, ready, () => null)
@@ -245,24 +281,42 @@ async function install($: EngineInterface, r: Ready) {
 }
 
 async function improve($: EngineInterface) {
+  isImproving = true
   await update($, ready, () => null)
   await $.command.run({ command: 'skill-issue:prompt', args: 'improve' })
 }
 
-// The best one first. A digit typed in an empty box presses its button, so what starts a session or installs has none:
-// a reply that begins with "2 things to change" must do neither.
+// A digit typed in an empty box presses its button. When more text follows at once, it was the start of a reply
+// ("3 things to change"): the digit goes back in the box and the button does nothing.
+async function isTyping($: EngineInterface, digit: number) {
+  const draft = () => $.prompt.read().then(b => b.text, () => '')
+  if (await draft()) return false
+  await $.clock.sleep(350)
+  const text = await draft()
+  if (text) await $.prompt.fill({ text: digit + text })
+  return text !== ''
+}
+
+// The best one first. What opens a session or installs has no digit.
 export function buttons($: EngineInterface, r: Ready) {
+  const canRunHere = !r.isNewOnly && !r.isElsewhere && !(r.isPlanMode && r.text.startsWith('/'))
   const inPlace = { key: 'here', label: r.folder ? 'Here' : 'Do it here', run: (press: Press) => here($, r, press) }
   // A lesson or a letter with no app named: the Claude already open can write it
   const isFirst = !r.folder && r.isAppNamed === false
   const digits = [
-    ...((r.folder && !r.isNewOnly) || isFirst ? [inPlace] : []),
-    { key: 'copy', label: 'Copy', run: (press: Press) => copy($, r.text, press, 'Copied') },
+    ...((r.folder && canRunHere) || isFirst ? [inPlace] : []),
+    { key: 'copy', label: 'Copy', run: async (press: Press) => (await savePlan($, r), copy($, r.text, press, 'Copied')) },
     { key: 'improve', label: 'Improve', run: () => improve($) },
     ...(r.folder || isFirst ? [] : [inPlace]),
   ]
   return [
-    ...digits.map((b, i) => ({ ...b, hotkey: String(i + 1) as string | undefined })),
+    ...digits.map((b, i) => ({
+      ...b,
+      hotkey: String(i + 1) as string | undefined,
+      run: async (press: Press) => {
+        if (b.key === 'copy' || !(await isTyping($, i + 1))) await b.run(press)
+      },
+    })),
     ...(r.folder ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: (press: Press) => launch($, r, press) }] : []),
     ...(r.skill ? [{ key: 'install', label: 'Install ' + r.skill.split('/').pop(), hotkey: undefined, run: () => install($, r) }] : []),
   ]

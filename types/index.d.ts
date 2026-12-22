@@ -15,6 +15,8 @@ export type Ready = {
   plan?: { path: string; text: string }
   // The request names the app the prompt is for
   isAppNamed?: boolean
+  // Its folder is not the one this session runs in
+  isElsewhere?: boolean
   // A plugin was installed for it: only a new session has it
   isNewOnly?: boolean
 }
