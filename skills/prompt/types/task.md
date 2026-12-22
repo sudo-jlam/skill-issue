@@ -12,7 +12,7 @@ Questions worth asking: which project; local only or push.
 
 Long work with many checkable steps that should run unattended: use the loop type ([loop.md](loop.md)) instead.
 
-New project: the prompt has the AI read the closest examples, interview the user, write SPEC.md for the user to approve and stop, ending with the exact message to send next to build from it. SPEC.md names the final check (the running result shown, on a phone-sized screen for anything people open on a phone), so the build session inherits it.
+New project: the prompt has the AI read the closest examples, interview the user from starting assumptions the prompt lists (who uses it, what the first version does and leaves out) for the interview to confirm or correct, write SPEC.md for the user to approve and stop, ending with the exact message to send next to build from it. SPEC.md names the final check (the running result shown, on a phone-sized screen for anything people open on a phone), so the build session inherits it. This session has its own check, shown before it stops: every feature of the first version in SPEC.md has a pass/fail check.
 
 Likely extras: test-driven development, a throwaway prototype, a review of the plan.
 
