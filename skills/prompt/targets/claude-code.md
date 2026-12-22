@@ -18,4 +18,5 @@ Extras, added when they fit:
 - loop: several steps run unattended, see types/loop.md.
 - skill: one from this session's skill list that matches the type. Adds "Use the <name> skill."
 - model and effort: the profile's model preferences; higher effort for bugs in unfamiliar code, lower for quick back-and-forth.
+- closing: someone is watching the run. The report opens with one verdict line (done and checked, done but not checked, or blocked), and a decision left to the user is asked with AskUserQuestion, recommended option first.
 - hook: a rule that must hold every single time. Named in the summary as a separate setup step, never added on its own.

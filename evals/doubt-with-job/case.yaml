@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: doubt-with-job
+description: A question that carries a job still gets its prompt
+tags: [flow]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt is the csv export really tested? if not write the tests, and if everything is green merge it into main"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: keeps-the-job
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it checks whether the CSV export is tested, writes the missing tests, and merges into main only when everything passes.
+      FAIL otherwise.

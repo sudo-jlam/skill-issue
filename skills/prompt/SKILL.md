@@ -33,6 +33,8 @@ Read files only to name things in the prompt: paths, config files, earlier decis
 
 Read through typos, abbreviations and screenshots to the intent. When the request is itself a prompt the user wrote, the job is to improve it: keep its intent and what already works. Done when: you can state the intent in one sentence.
 
+When the request is a question or a doubt about what this conversation just said, answer it first, in two or three plain sentences in the reply language. Then write a prompt only when work is left that changes something for the user; when none is left, say so in one line and stop: no questions and no prompt.
+
 Target, where the prompt will run. Default: Claude Code when the request is about work on this machine.
 
 | Target | File |
@@ -78,8 +80,10 @@ Apply the notes, the target file, the type file, the profile, and the level and 
 - the goal, and why it matters when the user or the context says so
 - scope: what changes, and what stays exactly as it is
 - limits: accounts (the GitHub account the profile maps to this project), files, time budget, actions that need the user's OK
-- a pass/fail check that proves it is done, preferably one the AI runs and shows (command output; for UI, a screenshot or recording of the real app or desktop)
-- the files and data to include, and where to look for the rest
+- when the profile holds several GitHub accounts: each gh and git push command runs with `GH_TOKEN=$(gh auth token --user <account>)`, checked with `gh api user --jq .login`; no `gh auth switch`, which changes the account of every other session, and the token is never printed
+- a pass/fail check that proves it is done, preferably one the AI runs and shows (command output; for UI, a screenshot or recording of the real app or desktop), in proportion to what a mistake would cost
+- a check that can run under those limits: one that needs something restricted (a restart, an install, a push, a paid call) is settled by a question of step 2, "May the AI restart X to test? It closes your open apps.", and the answer goes in as a standing permission, repeats included, or as a limit. Never asked, it is asked in the first message of the session that runs the prompt, before any work
+- the files and data to include, and where to look for the rest. Reports and results go to a lasting place (the project, or `~/.claude/plans`): this session's temporary folder is cleared at the next reboot
 - the final report the user wants (profile, Reports)
 - the extras from the target file that fit this task, added by default: in the prompt, or as a flag of the run command
 - when the prompt language differs from the reply language, the last line "Reply in <reply language>.": it sets the language of the chat replies, while files, code, commits and PRs keep the language the repo or the profile gives them

@@ -11,6 +11,7 @@ A writing prompt carries:
 - People's data: names, grades, health or client details stay out of prompts for chat apps; the prompt asks for stand-ins such as "Student A".
 - Edit or transform a text the user gives (rewrite, shorten, translate, change the tone): the source text in full, the reader, the kind of change, what stays (facts, voice, length), and no new facts.
 - The check before handing over: the AI rereads its output against the request: each fact against its source, each answer in a key against its question, the level against the reader. Errors in a finished document are the ones the reader acts on.
+- For a text the user will paste, send or print: the check stays silent, and the reply holds only the finished text, one version, ready to use: no notes on the check or the changes, no labels such as "Document 1", no page-break markers, no printing advice, unless the user asked for more. Sources and marked guesses stay.
 - Research: the question, the sources to trust (official, primary), the date range, and how to report sources that disagree.
 
 Questions worth asking: who reads it; length.
