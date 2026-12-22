@@ -4,8 +4,8 @@
 # Each run loads this repo with --plugin-dir and none of your installed plugins (--setting-sources project), so its
 # data folder is a throwaway one (<config>/plugins/data/skill-issue-inline), never your own. A fake `claude` first on
 # PATH answers `plugin list` and `plugin details` from fixtures and refuses everything else, so nothing gets installed;
-# no Write or Edit is allowed. Each run is capped at $0.80; the four cost about $0.60 on Sonnet.
-# Usage: scripts/fixture-runs.sh [first-run|update|setup-installed|skills-7day ...]   (GNU date)
+# no Write or Edit is allowed. Each run is capped at $0.80; the five cost about $0.75 on Sonnet.
+# Usage: scripts/fixture-runs.sh [first-run|update|hooks-off|setup-installed|skills-keep ...]   (GNU date)
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 real="$(command -v claude)"
@@ -39,9 +39,9 @@ for i in 1 2 3 4 5 6; do
   done
 done > "$fx/projects/p/s.jsonl"
 
-run() { # name, prompt
+run() { # name, prompt, more flags
   ( cd "$fx/work" && PATH="$fx/bin:$PATH" FIXTURE_PLUGINS="$fx/plugins.txt" SIGNALS_PROJECTS="$fx/projects" \
-    "$real" -p --setting-sources project --plugin-dir "$repo" --output-format json --no-session-persistence --max-budget-usd 0.8 \
+    "$real" -p --setting-sources project --plugin-dir "$repo" --output-format json --no-session-persistence --max-budget-usd 0.8 "${@:3}" \
     --allowedTools Read Glob Grep Skill "Bash(claude plugin list:*)" "Bash(claude plugin details:*)" "Bash(uname:*)" "Bash(wc:*)" \
       "Bash(date:*)" "Bash(rg:*)" "Bash(ls:*)" "Bash(bash $repo/skills/skills/signals.sh:*)" "Bash($repo/skills/skills/signals.sh:*)" \
     <<<"$2" ) > "$out/$1.json" 2> "$out/$1.err" || true
@@ -56,7 +56,7 @@ verdict() {
 first_before() { # the first code fence comes before the first match of $2 in file $1
   awk -v pat="$2" '/```/ && !f { f = NR } $0 ~ pat && !s { s = NR } END { exit !(f && s && f < s) }' "$1"; }
 
-for check in "${@:-first-run update setup-installed skills-7day}"; do
+for check in "${@:-first-run update hooks-off setup-installed skills-keep}"; do
   for c in $check; do
     rm -rf "$data"; mkdir -p "$data"; plugins skill-issue@skill-issue
     case "$c" in
@@ -67,15 +67,19 @@ for check in "${@:-first-run update setup-installed skills-7day}"; do
         echo 0.0.1 > "$data/.version"; : > "$data/.setup-tip"
         run update "/skill-issue:prompt rename my holiday photos by date"
         verdict update "grep -qi 'Updated to [0-9]' '$out/update.md'" ;;
+      hooks-off)
+        printf '# skill-issue profile\n\n## Work\n- teapot-cli: GitHub account teapot-bot-77.\n' > "$data/profile.md"
+        run hooks-off "/skill-issue:prompt release 1.2 of teapot-cli and push, as usual" --settings '{"disableAllHooks": true}'
+        verdict hooks-off "grep -q '\`\`\`' '$out/hooks-off.md' && grep -q 'teapot-bot-77' '$out/hooks-off.md'" ;;
       setup-installed)
         plugins skill-issue@skill-issue context-mode@context-mode
         run setup-installed "/skill-issue:setup I code every day in a big monorepo. Test logs are huge and long sessions lose track. Replies are fine as they are."
         verdict setup-installed "! grep -qi 'plugin install context-mode' '$out/setup-installed.md' && ! grep -qi 'plugin install caveman' '$out/setup-installed.md'" ;;
-      skills-7day)
+      skills-keep)
         plugins skill-issue@skill-issue context-mode@context-mode caveman@caveman ponytail@ponytail
-        printf '## caveman\ninstalled: %s\nplugin: caveman@caveman\nstyle: reply\nbaseline: sessions=6 tool_results=0 big_results=0 big_share=0%% replies=6 reply_chars=900 compactions=0 too_long=6 edits=0 edit_lines=0\n' "$installed" > "$data/session-tools.md"
-        run skills-7day "/skill-issue:skills check my skills and session tools. Reply in English."
-        verdict skills-7day "grep -qi 'before' '$out/skills-7day.md' && grep -qi 'after' '$out/skills-7day.md' && grep -q '300' '$out/skills-7day.md' && grep -qi 'overlap' '$out/skills-7day.md' && ! grep -qi 'plugin install context-mode' '$out/skills-7day.md'" ;;
+        printf '## caveman\ninstalled: %s\nplugin: caveman@caveman\nstyle: reply\n' "$installed" > "$data/session-tools.md"
+        run skills-keep "/skill-issue:skills check my skills and session tools. Reply in English."
+        verdict skills-keep "grep -q '1,938' '$out/skills-keep.md' && grep -qi 'overlap' '$out/skills-keep.md' && ! grep -qi 'plugin install context-mode' '$out/skills-keep.md'" ;;
     esac
   done
 done

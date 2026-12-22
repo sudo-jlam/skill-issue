@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { GET } from './api/search.ts'
 
-type Fake = { search: Record<string, string[]>; failing?: string[]; nullFiles?: string[] }
+type Fake = { search: Record<string, string[]>; failing?: string[]; nullFiles?: string[]; status?: Record<string, number> }
 
 // skills.sh as the function sees it: search hits by query, audits (Pass unless failing), SKILL.md files (null for some).
 function fakeSkillsSh(fake: Fake) {
@@ -19,6 +19,8 @@ function fakeSkillsSh(fake: Fake) {
       return json({ data: (fake.search[q] ?? []).map(id => ({ id, installs: 5000 })) })
     }
     const id = u.pathname.replace(/^\/api\/v1\/skills\/(audit\/)?/, '')
+    const status = fake.status?.[u.pathname.includes('/audit/') ? 'audit/' + id : id]
+    if (status) return new Response('{}', { status })
     if (u.pathname.includes('/audit/')) {
       const status = fake.failing?.includes(id) ? 'warn' : 'pass'
       return json({ audits: ['agent-trust-hub', 'socket', 'snyk'].map(slug => ({ slug, status })) })
@@ -67,4 +69,20 @@ test('a parameter other than q is refused, so the CDN cache cannot be bypassed',
   const res = await call('?q=git%20commit&zz=1')
   assert.equal(res.status, 400)
   assert.deepEqual(asked, [])
+})
+
+test('over the skills.sh quota the answer is an error nobody caches, not a poor list', async () => {
+  for (const path of ['audit/a/b/c', 'a/b/c']) {
+    fakeSkillsSh({ search: { 'git commit': ['a/b/c', 'a/b/d'] }, status: { [path]: 429 } })
+    const res = await call('?q=git%20commit')
+    assert.equal(res.status, 502)
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+  }
+})
+
+test('one skill page that fails loses that skill only, for five minutes', async () => {
+  fakeSkillsSh({ search: { 'git commit': ['a/b/c', 'a/b/d'] }, status: { 'audit/a/b/c': 500 } })
+  const res = await call('?q=git%20commit')
+  assert.deepEqual((await res.json()).skills.map((s: { id: string }) => s.id), ['a/b/d'])
+  assert.equal(res.headers.get('cache-control'), 'public, s-maxage=300')
 })

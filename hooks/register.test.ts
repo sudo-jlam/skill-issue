@@ -249,6 +249,40 @@ test('a search asks the backend once, then answers from the cache', async ($, on
   await ui.unmount()
 })
 
+test('a query that looks like a path, an address or the request itself is not sent', async ($, on) => {
+  const urls: string[] = []
+  memoryStore(on)
+  on('http.fetch', (_, e) => (urls.push(e.url), { value: { status: 200, ok: true, headers: {}, text: '{"skills":[]}' } }))
+  await boot($, on)
+  for (const query of ['~/git/dock', 'me@example.com', '/etc/hosts', 'the gap under the bluetooth panel looks off'])
+    expect(JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__search', query }))).toContain('Not sent')
+  await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'ui/ux design' })
+  expect(urls).toEqual([SEARCH_URL + '?q=ui%2Fux%20design'])
+})
+
+for (const [tokens, isWarm, model] of [[150_000, true, 'opus'], [150_000, false, 'sonnet'], [40_000, true, 'sonnet']] as const) {
+  test('a conversation of ' + tokens + ' tokens, cache ' + (isWarm ? 'warm' : 'cold') + ': /prompt runs on ' + model, async ($, on) => {
+    const asked: string[] = []
+    on('session.usage', () => ({ value: { context: { tokens, window: 1_000_000 }, rateLimits: [], promptCache: { isWarm, ttl: '1h' } } }) as any)
+    on('turn.step', async function* (_: any, e: any) {
+      asked.push(e.model)
+      return { turnId: e.turnId, index: e.index, answer: 'x', toolUses: [], stopReason: 'end_turn', usage: null }
+    } as any)
+    const w = world(on)
+    await boot($, on)
+    const once = async (m: string) => {
+      for await (const _ of $.turn.step({ turnId: 't', index: 0, model: m, effort: 'low', messageCount: 1 }) as any);
+    }
+    await $.prompt.submit({ text: 'hi', wait: false, origin: { kind: 'composer' } })
+    await once('opus')
+    await $.prompt.submit({ text: 'x', wait: false, origin: { kind: 'composer' } })
+    await $.skill.prompt({ skill: 'skill-issue:prompt', text: 'Request: x', frontmatter: {}, source: 'plugin' })
+    await once('sonnet')
+    expect(asked).toEqual(['opus', model])
+    expect(w.removed).toEqual([])
+  })
+}
+
 test('a search the backend refuses falls back to the catalog', async ($, on) => {
   on('http.fetch', () => ({ value: { status: 502, ok: false, headers: {}, text: '' } }))
   await boot($, on)

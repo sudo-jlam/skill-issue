@@ -6,13 +6,22 @@ declare const process: { env: Record<string, string | undefined> }
 const API = 'https://skills.sh/api/v1/skills'
 const AUDITS = ['agent-trust-hub', 'socket', 'snyk']
 const MIN_INSTALLS = 1000
-const DAY = 'public, s-maxage=86400, stale-while-revalidate=604800'
+const DAY = 'public, s-maxage=86400, stale-while-revalidate=86400'
+// One skill page did not answer: a short cache, so the full answer comes back soon
+const SHORT = 'public, s-maxage=300'
 
 type Skill = { id: string; name?: string; installs?: number }
 
+// Over the quota every answer would be poor: the caller gets a 502, which nobody caches. One broken skill page loses that skill only.
+async function ask(path: string, init: RequestInit): Promise<Response> {
+  const r = await fetch(API + path, init)
+  if (r.status === 429) throw new Error('skills.sh answered 429')
+  return r
+}
+
 // The description line of the skill's SKILL.md frontmatter, which says what the skill is for
-async function describe(id: string, headers: Record<string, string>): Promise<string | undefined> {
-  const r = await fetch(`${API}/${id}`, { headers })
+async function describe(id: string, init: RequestInit): Promise<string | undefined> {
+  const r = await ask(`/${id}`, init)
   if (!r.ok) return undefined
   const { files } = (await r.json()) as { files?: { path: string; contents: string }[] | null }
   const md = (files ?? []).find(f => f.path.endsWith('SKILL.md'))?.contents ?? ''
@@ -31,21 +40,24 @@ export async function GET(request: Request): Promise<Response> {
   // Vercel hands each request the project's OIDC token; skills.sh accepts it in place of an API key.
   const token = request.headers.get('x-vercel-oidc-token') ?? process.env.VERCEL_OIDC_TOKEN
   if (!token) return json({ error: 'no OIDC token: turn on OIDC for this Vercel project' }, 500, 'no-store')
-  const headers = { authorization: `Bearer ${token}` }
+  // One deadline for the whole answer, under the 5 s the plugin waits
+  const init = { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4500) }
+  let isWhole = true
   try {
     // skills.sh matches every word, so a long need often finds nothing that passes: retry with its first two words, then its last two
     const words = q.split(/\s+/)
     const tries = words.length > 2 ? [q, words.slice(0, 2).join(' '), words.slice(-2).join(' ')] : [q]
     let kept: Skill[] = []
     for (const t of tries) {
-      const found = await fetch(`${API}/search?q=${encodeURIComponent(t)}&limit=15`, { headers })
+      const found = await fetch(`${API}/search?q=${encodeURIComponent(t)}&limit=15`, init)
       if (!found.ok) return json({ error: `skills.sh search answered ${found.status}` }, 502, 'no-store')
       const body = (await found.json()) as { data?: Skill[] | null }
       // GitHub skills only (owner/repo/skill), since those are the ones with a one-step install
       const candidates = (body.data ?? []).filter(s => s.id.split('/').length === 3 && (s.installs ?? 0) >= MIN_INSTALLS)
       const passed = await Promise.all(
         candidates.map(async s => {
-          const r = await fetch(`${API}/audit/${s.id}`, { headers })
+          const r = await ask(`/audit/${s.id}`, init)
+          if (r.status >= 500) isWhole = false
           if (!r.ok) return null
           const { audits } = (await r.json()) as { audits?: { slug: string; status: string }[] | null }
           return AUDITS.every(a => (audits ?? []).some(x => x.slug === a && x.status === 'pass')) ? s : null
@@ -59,11 +71,13 @@ export async function GET(request: Request): Promise<Response> {
     const skills = await Promise.all(
       top.map(async s => {
         const [owner, repo, skill] = s.id.split('/')
+        const description = await describe(s.id, init)
+        if (description === undefined) isWhole = false
         return {
           id: s.id,
           name: s.name ?? skill,
           installs: s.installs,
-          description: await describe(s.id, headers),
+          description,
           page: `https://skills.sh/${s.id}`,
           install: `npx skills add ${owner}/${repo} --skill ${skill} -a claude-code -g -y`,
         }
@@ -71,7 +85,7 @@ export async function GET(request: Request): Promise<Response> {
     )
     // a renamed or retired skill says so in its description
     const live = skills.filter(s => !/^deprecated/i.test(s.description ?? '')).slice(0, 5)
-    return json({ query: q, source: 'skills.sh', audits: 'Gen Agent Trust Hub, Socket and Snyk all Pass', skills: live }, 200, DAY)
+    return json({ query: q, source: 'skills.sh', audits: 'Gen Agent Trust Hub, Socket and Snyk all Pass', skills: live }, 200, isWhole ? DAY : SHORT)
   } catch (e) {
     return json({ error: String(e) }, 502, 'no-store')
   }

@@ -9,7 +9,7 @@ out="evals/results/numbers-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
 # A run lasts under a minute: the 5-minute cache costs less to write than the 1-hour one a subscription gets.
 export FORCE_PROMPT_CACHING_5M=1
-claude plugin eval . --runs 1 --no-publish --trust-plugin --keep-temp --judge-model sonnet --ablation none \
+claude plugin eval . --runs 1 --no-publish --trust-plugin --keep-temp --judge-model sonnet --ablation none --scaffold \
   --max-cost-usd 8 --allow-tools "Read(/$PWD/**)" --json "$out/result.json" --output-dir "$out" "$@" || true
 
 echo "| Case | Score | Time to the prompt | Written to cache | Read from cache | Output tokens | USD |"

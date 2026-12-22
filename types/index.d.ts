@@ -13,7 +13,8 @@ export type Ready = {
   isPlanMode?: boolean
   skill?: string
   plan?: { path: string; text: string }
-  canClear: boolean
+  // The request names the app the prompt is for
+  isAppNamed?: boolean
   // A plugin was installed for it: only a new session has it
   isNewOnly?: boolean
 }

@@ -125,6 +125,12 @@ const NAMES: Record<string, string> = { 'claude-code': 'Claude Code', 'claude-ap
 
 let filling: Timer | undefined
 
+// /prompt runs on Sonnet, which reads the whole conversation again at full price. Past about this many tokens the
+// session's own model, whose cache is warm, costs less (docs/evals.md). It is the model of the last step before the run.
+const LONG = 100_000
+let warm: string | undefined
+let stay: string | undefined
+
 // A skill the run used, keyed by its bare name, so two calls name it once
 async function useSkill($: EngineInterface, skill: unknown) {
   const name = String(skill ?? '').split(':').pop()?.slice(0, 60) ?? ''
@@ -169,7 +175,7 @@ export const register: Register = (on, options) => {
       isDeferred: false,
       isReadOnly: true,
     })
-    await $.tool.register({
+    if (options.skill_search !== false) await $.tool.register({
       name: 'search',
       description:
         'skill-issue only: find audited skills on skills.sh for one need. Send the need in 2 or 3 English keywords, never the request text, paths or names.',
@@ -196,9 +202,11 @@ export const register: Register = (on, options) => {
   // Typed first or called at the end of a message, /prompt starts here: its context comes with its text.
   on('skill.prompt', { skill: 'skill-issue:prompt' }, async ($, e, next) => {
     const out = await next(e)
-    started()
-    await show($, 1, 'Context')
     const request = out.text.match(/Request: ([\s\S]*?)\n\nIf the request is empty/)?.[1] ?? ''
+    started(request)
+    await show($, 1, 'Context')
+    const usage = await $.session.usage().catch(() => undefined)
+    stay = usage?.promptCache?.isWarm && (usage.context.tokens ?? 0) > LONG ? warm : undefined
     return { text: out.text + '\n\n' + (await context($, request, options)) }
   })
 
@@ -243,7 +251,9 @@ export const register: Register = (on, options) => {
   // A day-long cache in the plugin's store, so a repeated need costs no request; any failure falls back to the catalog.
   on('tool.call', { tool: SEARCH }, async ($, e) => {
     const query = String((e as unknown as { query?: string }).query ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 100)
-    if (query.length < 2) return { result: UNAVAILABLE }
+    if (query.length < 2 || options.skill_search === false) return { result: UNAVAILABLE }
+    // The privacy page promises it: no request text, path or address leaves the machine
+    if (query.split(' ').length > 6 || /[@~\\:]|(^|\s)\/|\/\S*\//.test(query)) return { result: 'Not sent: use 2 or 3 plain keywords' }
     const key = 'search:' + query
     const hit = (await $.store.get(key)) as { at: number; text: string } | undefined
     if (hit && Date.now() - hit.at < DAY) {
@@ -307,7 +317,8 @@ export const register: Register = (on, options) => {
   on('turn.step', async function* ($, e, next) {
     // The first request reads, the ones after it write
     if (!e.agentId && running() && e.index > 0) await show($, 3, 'Draft')
-    const out = yield* next(e.agentId ? e : { ...e, ...boosted() })
+    if (!e.agentId && !running()) warm = e.model
+    const out = yield* next(e.agentId ? e : { ...e, ...(running() && stay ? { model: stay } : undefined), ...boosted() })
     if (!e.agentId) stepped(out.answer)
     return out
   })

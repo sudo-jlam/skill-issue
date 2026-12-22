@@ -34,7 +34,7 @@ Some plugins act in every session through hooks rather than in one prompt: conte
 
 - Setup offers at most 2, only when your answers or the counted signals match one, never one you already have, and never two of the same style.
 - Nothing is installed without your OK. What each costs and saves is in [evals.md](evals.md).
-- Seven days later, `/prompt` says once that `/skill-issue:skills` can show what the tool changed: counts before and after, then an offer to remove it when it did not help.
+- `/skill-issue:skills` shows what each one costs and saves, and asks whether to keep it.
 
 ## It learns as you go
 
@@ -56,7 +56,7 @@ A small local file, `learned.md`, holds your level and the rules your correction
 | [skills/prompt/learning.md](../skills/prompt/learning.md) | What it remembers, and the levels |
 | [skills/setup/](../skills/setup/) | `/skill-issue:setup`: the interview and the profile |
 | [skills/skills/](../skills/skills/) | `/skill-issue:skills`: the skill check-up |
-| [skills/skills/session-tools.md](../skills/skills/session-tools.md) | When a session tool is offered, how it is installed, and the 7-day check |
+| [skills/skills/session-tools.md](../skills/skills/session-tools.md) | When a session tool is offered, how it is installed, and what it costs |
 | [skills/skills/signals.sh](../skills/skills/signals.sh) | Counts from your local transcripts for that check, never their text |
 | [hooks/register.tsx](../hooks/register.tsx) | The progress band, the `load` and `search` tools |
 | [hooks/context.ts](../hooks/context.ts) | What every run needs, added to the request in one go: state, profile, notes, target |

@@ -9,6 +9,8 @@ const ready = atom({ plugin: 'skill-issue', key: 'ready' } as const, null as Rea
 type Row = { role: string; text: string }
 type Before = { count: number; last: string }
 const mark = (row?: Row) => (row ? row.role + ':' + row.text : '')
+// The request says which app the prompt is for
+let isAppNamed = false
 let before: Before | undefined
 let isOurs = false
 export const running = () => isOurs
@@ -42,7 +44,7 @@ const RUN = /`cd ("[^"`]+"|[^\s`]+) && claude([^`]*)`/
 const pick = (text: string, re: RegExp) => text.match(re)?.[1]
 
 // All the buttons need, read from the reply the person sees, so the model types nothing twice.
-export const parse = (reply: string): Omit<Ready, 'path' | 'canClear'> | null => {
+export const parse = (reply: string): Omit<Ready, 'path'> | null => {
   const all = blocks(reply)
   const run = reply.match(RUN)
   // The prompt sits right above the run command; without one (another app) it is the longest block.
@@ -128,8 +130,9 @@ export async function submitted($: EngineInterface, e: PromptSubmitInput) {
   before = Array.isArray(rows) ? { count: rows.length, last: mark(rows.at(-1)) } : undefined
 }
 
-export function started() {
+export function started(request: string) {
   isOurs = true
+  isAppNamed = /chat ?gpt|openai|\bgpt|codex|gemini|claude\.ai|\bapi\b/i.test(request)
 }
 
 // The turn did work besides /prompt's own reading: taking the run out would take that work with it.
@@ -154,7 +157,7 @@ export async function offer($: EngineInterface, reply: string) {
   const stamp = new Date(await $.clock.now()).toISOString().slice(5, 16).replace(/\D/g, '')
   const path = (await dataDir($)) + '/prompts/' + slug(found.name) + '-' + stamp + '.md'
   await $.fs.write(path, found.text + '\n')
-  await update($, ready, () => ({ ...found, path, canClear: before !== undefined }))
+  await update($, ready, () => ({ ...found, path, isAppNamed }))
 }
 
 type Press = { surface: 'terminal' | 'desktop' | 'mobile' | 'vscode' }
@@ -250,11 +253,13 @@ async function improve($: EngineInterface) {
 // a reply that begins with "2 things to change" must do neither.
 export function buttons($: EngineInterface, r: Ready) {
   const inPlace = { key: 'here', label: r.folder ? 'Here' : 'Do it here', run: (press: Press) => here($, r, press) }
+  // A lesson or a letter with no app named: the Claude already open can write it
+  const isFirst = !r.folder && r.isAppNamed === false
   const digits = [
-    ...(r.folder && !r.isNewOnly ? [inPlace] : []),
+    ...((r.folder && !r.isNewOnly) || isFirst ? [inPlace] : []),
     { key: 'copy', label: 'Copy', run: (press: Press) => copy($, r.text, press, 'Copied') },
     { key: 'improve', label: 'Improve', run: () => improve($) },
-    ...(r.folder ? [] : [inPlace]),
+    ...(r.folder || isFirst ? [] : [inPlace]),
   ]
   return [
     ...digits.map((b, i) => ({ ...b, hotkey: String(i + 1) as string | undefined })),

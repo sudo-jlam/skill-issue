@@ -1,6 +1,6 @@
 ---
 name: skills
-description: Check which skills and session tools you have, which you use, which overlap, what a session tool changed after 7 days, and which better ones you are missing, then tidy up with your OK.
+description: Check which skills and session tools you have, which you use, which overlap, what each session tool costs and saves, and which better ones you are missing, then tidy up with your OK.
 disable-model-invocation: true
 effort: medium
 ---
@@ -19,19 +19,19 @@ In one message, in parallel:
 
 ## 2. Usage
 
-Count, for each skill, how often it was loaded in the last 90 days: the lines `Base directory for this skill: <path>` in `~/.claude/projects/*/*.jsonl` files changed in that period, plus `<command-name>/<skill></command-name>` lines. Use `rg -o` and count; keep the transcripts themselves out of the conversation. Counts include loops and subagents, so treat them as an order of magnitude.
+Count, for each skill, how often it was loaded in the last 90 days: the lines `Base directory for this skill: <path>` in every `*.jsonl` file at any depth under `~/.claude/projects` changed in that period (subagents have theirs in subfolders), plus `<command-name>/<skill></command-name>` lines. Use `rg -o` and count; keep the transcripts themselves out of the conversation. Counts include loops and subagents, so treat them as an order of magnitude.
 
-Session signals: `bash ${CLAUDE_SKILL_DIR}/signals.sh <the date 14 days ago>` for the offer, and session-tools.md "Check after 7 days" for each entry installed 7 or more days ago. Both print counts only.
+Session signals: `bash ${CLAUDE_SKILL_DIR}/signals.sh <the date 14 days ago>` for the offer. It prints counts only.
 
 ## 3. Report
 
 Short, in the reply language:
 
 - A table: skill, where it comes from (plugin or personal), uses in 90 days, always-on tokens.
-- Unused: installed, no use in 90 days.
+- Unused: installed, no use in 90 days, subagents included. Only these are offered for hiding.
 - Overlaps: skills serving the same need (catalog needs, descriptions), the most used one first.
 - Missing: needs the user has (profile, the types of their recent requests) with no installed skill: the catalog's best, with installs, audit verdicts and markdown links to its skills.sh page and GitHub repository.
-- Session tools: the installed ones with their style (catalog `#session` lines); two installed tools of the same style, or that the catalog says overlap, flagged together with the one to keep; the before/after table and verdict of each tool checked after 7 days; the tools session-tools.md "Offer" picks.
+- Session tools: the installed ones with their style (catalog `#session` lines); two installed tools of the same style, or that the catalog says overlap, flagged together with the one to keep; what each one costs and saves (session-tools.md "Keep or remove"); the tools session-tools.md "Offer" picks.
 
 ## 4. Offer
 
@@ -42,7 +42,7 @@ One AskUserQuestion, multiSelect, at most 4 options built from the report, the m
 - Hide unused personal or bundled skills from Claude: `skillOverrides` set to `"user-invocable-only"`, still typeable as /name, no longer listed in every session. Skills from marketplace plugins ignore `skillOverrides`: for those, offer to disable the whole plugin with `claude plugin disable <plugin>@<marketplace>` only when none of its skills is used.
 - Overlaps: one line per need in `~/.claude/CLAUDE.md` naming the preferred skill ("Code review: use <skill>."), since plugin skills can't be hidden one by one.
 - Install the best missing skill (one option per skill, 2 at most), with its install command from the catalog.
-- Remove a session tool the check found with no gain; install a session tool the offer picked (session-tools.md "Install").
+- "Keep it?" for a session tool the user has (session-tools.md "Keep or remove"); install a session tool the offer picked (session-tools.md "Install").
 - Nothing.
 
 Apply what the user picked: read `~/.claude/settings.json` first and merge into it, run the install commands, then check the settings file still parses (`jq . ~/.claude/settings.json`). A plugin change needs `/reload-plugins` typed by the user; say so. Write today's date to `${CLAUDE_PLUGIN_DATA}/.skills-tip`.

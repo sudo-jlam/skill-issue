@@ -34,7 +34,7 @@ test('a prompt for another app has no folder and no skill to install', () => {
 })
 
 test('the run command carries the flags, quoted for the shell', () => {
-  const r = { text: 'x', path: "/d/it's.md", name: "it's", folder: '~/a b', effort: 'high', model: 'opus', isPlanMode: true, canClear: false }
+  const r = { text: 'x', path: "/d/it's.md", name: "it's", folder: '~/a b', effort: 'high', model: 'opus', isPlanMode: true }
   expect(command(r)).toBe(`cd "$HOME"'/a b' && claude -n 'it'\\''s' --model 'opus' --effort 'high' --permission-mode 'plan' "$(cat '/d/it'\\''s.md')"`)
   expect(command({ ...r, folder: '~' })).toContain('cd "$HOME" && ')
 })
@@ -193,9 +193,10 @@ test('a delivery writes the plan of a loop, and keeps the file that was there', 
 })
 
 test('only what is safe to press by accident has a digit, the best choice first', () => {
-  const of = (r: object) => buttons({} as any, { text: 'x', path: '/d/x.md', name: 'x', canClear: false, ...r }).map(b => [b.hotkey, b.key].filter(Boolean).join(' '))
+  const of = (r: object) => buttons({} as any, { text: 'x', path: '/d/x.md', name: 'x', ...r }).map(b => [b.hotkey, b.key].filter(Boolean).join(' '))
   expect(of({ folder: '~', skill: 'a/b/c' })).toEqual(['1 here', '2 copy', '3 improve', 'launch', 'install'])
-  expect(of({})).toEqual(['1 copy', '2 improve', '3 here'])
+  expect(of({ isAppNamed: true })).toEqual(['1 copy', '2 improve', '3 here'])
+  expect(of({ isAppNamed: false })).toEqual(['1 here', '2 copy', '3 improve'])
 })
 
 test('a turn of another skill draws no buttons', async ($, on) => {
