@@ -3,7 +3,7 @@
 ## What you see
 
 1. A progress band above the input box while it works: three steps as dots on a line (context, questions, draft), then what the run really did (target, files read, questions asked, the skill picked) and a loading-screen gag ("collecting skill points…"). The first question usually comes within a few seconds: the plugin loads your profile, the notes and the target file itself instead of having Claude read them one by one.
-2. Up to 3 quick questions, only when it can't guess.
+2. Up to 4 quick questions about your rules (limits, exceptions, times), only when your files don't answer them.
 3. The prompt, one line on what it will do, and the assumptions it made. After an update, one line on what changed. On the first run, one line about the setup.
 4. Buttons above the input box. No menu to wait for, and the prompt is already saved in the plugin data folder (`prompts/`):
 

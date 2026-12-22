@@ -6,9 +6,9 @@ A task prompt carries:
 - What stays exactly as it is: current design, behaviour, neighbouring features.
 - The pattern to copy, by path: a sibling file, or an earlier project of the user's (profile).
 - The check, run by the AI itself: build, test or lint command, or a screenshot compared with the expectation.
-- Where the work lands: local only, commit, push or release (accounts and conventions from the profile).
+- Where the work lands, from the profile's accounts and conventions; nothing there: uncommitted in the project folder.
 
-Questions worth asking: which project; local only or push.
+Questions worth asking: which project, when it is not clear; then the user's rules (step 2 of SKILL.md).
 
 Long work with many checkable steps that should run unattended: use the loop type ([loop.md](loop.md)) instead.
 

@@ -28,7 +28,7 @@ Sources: /best-practices /workflows /worktrees /commands /interactive-mode
 
 ## Finishing
 Sources: /code-review-local /ship-command /checkpointing /commands /best-practices
-- "Then run /code-review on the diff" (bugs), /simplify (cleanup only) or /security-review (auth, input, secrets; needs `origin`).
+- "Then run /code-review on the diff" (bugs; for a large diff or one that can lose data or leak secrets, tests are enough for the rest), /simplify (cleanup only) or /security-review (auth, input, secrets; needs `origin`).
 - App or UI change: "Use /run and show it working."
 - `/ship`, typed by the user: PR, review, CI watch. In a public repo, commit on a branch first.
 - Bold attempt: "Commit before the risky part"; `/rewind` misses files changed only by Bash.

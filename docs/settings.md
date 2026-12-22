@@ -6,7 +6,7 @@ Change them in Claude Code with `/plugin`, then skill-issue, then Configure.
 |---|---|---|---|
 | Reply language | any language, or auto | auto | The language skill-issue talks to you in, and that the AI answers you in. auto: the language you write in. |
 | Prompt language | auto, english, same as reply | auto | auto: English for coding agents (Claude Code, Claude API, Codex), your language for chat apps and for written content. When the prompt and reply languages differ, the prompt ends with "Reply in <reply language>." |
-| Questions before writing | auto, always, never | auto | auto: none for a small, clear request, up to 3 short ones otherwise. Improve, at the end, asks a deeper round. |
+| Questions before writing | auto, always, never | auto | auto: none for a small, clear request, up to 4 short ones otherwise. Improve, at the end, asks a deeper round. |
 | Under the prompt | summary, one line per choice, none | summary | What skill-issue writes under the prompt. |
 | Refresh prompting notes | on, off | on | Re-read the vendors' prompting guides in the background every 14 days. Off: use the notes shipped with the plugin. |
 | Search skills.sh | on, off | on | Look up audited skills on skills.sh for the need, through the skill-issue server. Sends only the need in a few words ([privacy](privacy.md)). Off: the shipped catalog only. |

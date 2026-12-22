@@ -35,6 +35,8 @@ Read through typos, abbreviations and screenshots to the intent. When the reques
 
 When the request is a question or a doubt about what this conversation just said, answer it first, in two or three plain sentences in the reply language. Then write a prompt only when work is left that changes something for the user; when none is left, say so in one line and stop: no questions and no prompt.
 
+When the request is for Claude Code on a project in this folder, small, and already complete (its words and the code leave one right result, as in a rename or a bug whose correct behaviour is obvious), a longer prompt only costs time. Skip steps 2 and 3: say in one line that it is ready to send as it is, then deliver the user's own words, typos fixed, as the prompt of step 4, with no extras. A look, a screenshot, a speed problem, a complaint or a new feature is not such a request.
+
 Target, where the prompt will run. Default: Claude Code when the request is about work on this machine.
 
 | Target | File |
@@ -67,11 +69,21 @@ Type, what the prompt is for:
 
 Ask only what the conversation, the profile and the files leave open and the AI receiving the prompt could not find out itself.
 
-- auto: none for a small, clear request; otherwise up to 3.
-- always: up to 3.
+- auto: none for a small, clear request; otherwise up to 4.
+- always: up to 4.
 - never, or AskUserQuestion not available (a non-interactive run): none.
 
-One AskUserQuestion call, the only one of the run. Each question is one line of 15 words at most, with 2 to 4 short options, the recommended one first and marked as recommended. The type file lists the gaps worth checking.
+For a change to a project in this folder, first read the few files that hold the behaviour, so the questions start from what it does today. Then go through the rules only the user knows, and ask those whose answer changes the result:
+
+- who or what it applies to, and who is exempt
+- when it applies and when it does not: days, hours, how early, how late, what is too recent
+- how much: amounts, limits, and what happens once a limit is reached
+- what happens to what already exists, and what must never be lost or changed
+- for a complaint: what exactly bothers people, and what they would call right
+
+A question may join two rules that belong together ("Who gets it, and on which days?"). Where the work lands, how it is reported and anything technical is not a question: take the profile's habit, else leave the change uncommitted in the project folder, on the branch it is on.
+
+One AskUserQuestion call, the only one of the run. Each question is one line of 15 words at most, with 2 to 4 short options, the recommended one first and marked as recommended. The type file lists more gaps worth checking.
 
 ## 3. Draft
 
@@ -96,7 +108,7 @@ The best skill for the job, from the catalog part. For a target other than Claud
 
 One prompt, one deliverable: a bigger request becomes its first slice, with the rest named as next steps.
 
-Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), or an assumption, listed together in the prompt. The prompt holds nothing for the user to fill in. A fact that the request, the profile and the files did not give (the OS or distro, the framework, "nothing else changed") is never written as known: the receiving AI checks it, or it goes in the assumptions, since a wrong fact stated as known sends the work the wrong way.
+Every gap ends up as an answer from step 2, an instruction to find it out ("find where X is configured"), a question the receiving AI asks before it edits, or an assumption, listed together in the prompt. A rule of the user's that nobody has settled (the list of step 2) is never an assumption, since the AI would build the guess without a word: the prompt names each open one it can see and says "Before editing, read the code, then ask me in one go, 4 questions at most, about these and any other rule that is still open: limits, exceptions, times. Settle rare cases yourself with the simplest behaviour and list them in the report. A new rule also applies to what is already in the data, unless I say otherwise." Left out when the request is small and clear, or when the prompt runs unattended. The prompt holds nothing for the user to fill in. A fact that the request, the profile and the files did not give (the OS or distro, the framework, "nothing else changed") is never written as known: the receiving AI checks it, or it goes in the assumptions, since a wrong fact stated as known sends the work the wrong way.
 
 Keep every constraint the user stated. State each rule once, in plain sentence case, with its reason. Thinking depth belongs to the effort or reasoning setting, so the prompt spends its words on the task. Leave out folklore: personas for accuracy, tips, ALL CAPS, "think step by step", "loop until done". For a target other than Claude Code, leave out personal details the task does not need (home paths, account names, addresses, other people's names): the prompt goes to another service.
 

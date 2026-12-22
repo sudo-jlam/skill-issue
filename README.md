@@ -47,7 +47,7 @@ Under it, you read what it assumed: your phone's screen is between 320 and 430px
 
 ## What you can expect
 
-- **Few questions.** The request above got none. A vague one gets up to 3.
+- **Few questions.** The request above got none. A vague one gets up to 4.
 - **Your choice of AI.** It writes for Claude Code, the Claude API, claude.ai, ChatGPT, Codex and Gemini, using each vendor's prompting guide. You run it inside Claude Code.
 - **A skill that fits.** It picks one from a catalog built on [skills.sh](https://skills.sh) installs and security audits. Nothing is installed without your OK.
 - **It remembers corrections.** Say "never do X" once and it becomes a rule for later prompts.
