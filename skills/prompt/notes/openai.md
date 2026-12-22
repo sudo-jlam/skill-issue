@@ -1,32 +1,38 @@
-updated: 2026-12-16
-# OpenAI: GPT-6.3 Astra (Responses API, Agents API, Codex)
+updated: 2026-12-22
+# OpenAI: `gpt-6.3-astra` (hardest work), `gpt-6.2-sol` (everyday), `gpt-6.1-terra` (screens, writing), `gpt-6-luna` (small repeated tasks)
 ## All prompts
-Sources: https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra
-- When migrating a prompt, remove broad formatting, coding-style and frontend-design instructions one at a time; keep the conventions, design requirements and output formats the app relies on.
-- Drop default-summary habits the output does not need: for a one-line status, drop "always include a summary and next steps".
-- Give the task, constraints and output format as an explicit contract; do not prescribe every intermediate step.
-- Test each prompt or model change on the same evals built from representative inputs, with production reasoning settings.
-- Tell the model to weigh pushback on its merits, defend reasoning that still holds, investigate when unsure, and name and correct the specific mistake when wrong.
-- For writing meant for others, give the audience and purpose; tell the model to keep internal notes, deliberations and irrelevant background out.
-## Agents and Codex
-- For agentic or research-heavy work, define what counts as done and how the model verifies it.
-- For unattended tasks, leave room to try different approaches; have the model check with the user before substituting a different result.
-- On a partial blocker, have the model finish everything the blocker does not touch, then explain what it could not complete and why.
-- On obstacles, have it change approach within the task scope and continue, unless the user's instructions, a policy or a real technical dependency requires stopping.
-- Say how often to send progress updates and what to report (the plan up front, key findings or changes of direction while the user can still weigh in); routine updates can be skipped when nothing changes. Example: "During ongoing work, aim to send a brief commentary update roughly every 60 seconds."
-- For code-driven animation, describe how things should move, say tools such as WebGL or Blender are examples, not requirements, and ask the model to check motion between rendered frames when it can.
-## API: reasoning, inputs, tools
-Sources: https://developers.openai.com/api/docs/guides/reasoning https://developers.openai.com/api/docs/guides/persistent-reasoning
-- Set effort to low, medium, high, xhigh or max; GPT-6.3 Astra has no none or minimal.
-- Use medium, the default, for most workloads: agentic coding, research, spreadsheets and slides, delegated long-horizon work.
-- Use low for tool use, planning and search when speed and cost matter: drafting, execution-oriented coding, chat support.
-- Use high for hard reasoning, complex debugging and deep planning; evaluate both medium and high for agentic tasks.
-- Use xhigh only when evals show a clear benefit (deep research, long asynchronous runs, security and code review); if already on xhigh, evaluate max.
-- Treat effort as a tuning knob, not the main way to recover quality.
-- For a faster first visible token, ask for a short preamble before further reasoning.
-- Reserve at least 25,000 output tokens for reasoning plus answer at first; at the limit the response ends incomplete, possibly with no visible text.
-- Remove reasoning.mode "pro" from migrated requests; GPT-6.3 Astra does not support Pro mode.
-- When the model can test its own progress (refining a design, resolving scheduling conflicts, checking a solution against each constraint), use persistent reasoning with a deadline and the clock tool instead of a fixed effort; the two cannot be combined.
-- Give a persistent-reasoning task concrete cases to check: "Fix `year % 4 == 0` to detect leap years. Check 1900, 2000, and 2024."
-- Send audio and video directly, not transcripts; Astra understands both natively, and transcripts lose tone and background sounds.
-- Use the Responses API for function calling; Chat Completions does not support it with GPT-6 Astra or GPT-6.1 Sol.
+Sources: https://developers.openai.com/api/docs/guides/ + latest-model, latest-model/gpt-6.2-astra, prompt-engineering
+- Give the result, how to verify it and which decisions the model may make alone; add steps only when the process matters.
+- Leave out broad formatting, coding-style or design rules, and "be concise" (already the default); keep the conventions, design needs and output format the task relies on.
+- Name the reader and purpose; keep internal notes and irrelevant background out of the text.
+- Unattended work: have it state reversible assumptions and go on, change approach when blocked, and stop only for a real blocker, a user decision, a scope change, an irreversible step or a different result.
+- On a partial blocker, have it finish the rest and say what is missing and why.
+- Visual work: attach a reference or name the imagery and typeface, describe the motion, and have it render, compare and refine.
+## ChatGPT
+Sources: https://learn.chatgpt.com/docs/ + prompting, models, projects
+- Write plain sentences: goal, context, output, boundaries, only the parts that help; no rigid template, no API settings.
+- Say how the result will be used ("one page a director can scan").
+- Keep to the one or two boundaries that matter: figures unchanged, supplied sources only, draft but do not send.
+- Name where to look (file, Drive, Slack, `@plugin`); ask for web search and sources when facts are current.
+- For important work, end with a final check: "every step has an owner and date; flag what you could not verify".
+- Tell the user which setting to pick: Instant for quick answers, higher reasoning for many sources, steps or a finished file.
+- Put lasting preferences in custom or project instructions.
+## GPT API
+Sources: https://developers.openai.com/api/docs/guides/ + prompt-engineering, reasoning, deployment-checklist, function-calling, structured-outputs, persistent-reasoning, latest-model
+- Put reusable rules, then examples, in the first `developer` message of `input`, and changing data last; use `instructions` only for the current request.
+- Separate sections with Markdown headings and wrap data and examples in XML tags.
+- Set `reasoning.effort`: `medium` by default, `low` for speed, `high` for hard debugging or planning, `xhigh` or `max` only when evals gain. Astra and Sol reject `none`.
+- Set default length with `text.verbosity`; put only task-specific length in the prompt.
+- Say when to use each tool and when not; tool calls need the Responses API.
+- With a JSON schema, say what to return when the input does not fit it.
+- Say how often to send progress updates and what they report; make the final answer stand alone.
+- Send recordings to Astra as audio or video, not transcripts.
+- For a long task the model can check itself, use persistent reasoning (Astra only, no effort set) and list the cases to test.
+## Codex
+Sources: https://learn.chatgpt.com/ + guides/best-practices, guides/prompting-gpt-6-2-astra, docs/prompting, docs/developer-commands, docs/long-running-work, docs/build-skills, docs/agent-configuration/agents-md
+- Write four parts: goal, context (`@file` paths, errors), constraints, done when.
+- For a bug, give the repro steps, have it reproduce first, then name the checks to run and report.
+- Start unclear work with `/plan`; run long work with `/goal`: outcome, constraints, proof. Over 4,000 characters (CLI limit), point it at a file.
+- Call a skill as `$name`: the CLI shows the model skill names, not descriptions.
+- Write "use subagents as needed" when parts are independent.
+- Put lasting rules in AGENTS.md: only commands, conventions, limits and "done" that Codex cannot infer. Keep it short; the file closest to the working directory wins.

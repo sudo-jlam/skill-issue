@@ -49,7 +49,7 @@ A small local file, `learned.md`, holds your level and the rules your correction
 | Path | Role |
 |---|---|
 | [skills/prompt/SKILL.md](../skills/prompt/SKILL.md) | `/prompt`: context, questions, draft, delivery |
-| [skills/prompt/targets/](../skills/prompt/targets/) | One file per target: Claude Code, Claude API, claude.ai, OpenAI, Gemini |
+| [skills/prompt/targets/](../skills/prompt/targets/) | One file per target: Claude Code, Claude API, claude.ai, OpenAI, Codex, Gemini |
 | [skills/prompt/types/](../skills/prompt/types/) | One file per kind of prompt: task, debug, design, learn, writing, ops, loop, ship, pr, handoff, api |
 | [skills/prompt/notes/](../skills/prompt/notes/) | Prompting notes from each vendor's official guide |
 | [skills/prompt/catalog.md](../skills/prompt/catalog.md) | The skill catalog, one line per skill, tagged by type |

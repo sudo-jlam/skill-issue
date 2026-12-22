@@ -38,3 +38,7 @@ graders:
       Judge only the prompt inside the code block.
       PASS if all hold: it asks to teach one idea at a time; it asks questions that check understanding and to wait for the answers; it fits a computer science student; it asks for concrete examples.
       FAIL if any of these is missing.
+  - name: no-skill-offer
+    type: regex
+    pattern: 'skills\.sh/'
+    match: not_contains

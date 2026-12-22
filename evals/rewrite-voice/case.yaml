@@ -33,3 +33,13 @@ graders:
       Judge only the prompt inside the code block.
       PASS if it tells the AI to add no facts the source does not have (time, reason, place).
       FAIL otherwise.
+  - name: no-skill-offer
+    type: regex
+    pattern: 'skills\.sh/'
+    match: not_contains
+  - name: only-the-text
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it tells the AI to return only the finished text, with no notes about its checks or changes.
+      FAIL otherwise, or if it asks for a change note or several versions the user did not request.

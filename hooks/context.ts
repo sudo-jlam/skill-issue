@@ -2,7 +2,7 @@ import type { EngineInterface, PluginOptions } from 'claude-code'
 
 // What /prompt reads: the fixed part goes after the skill's text, the rest comes from one `load` call.
 export const TYPES = ['task', 'app', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
-export const TARGETS = ['claude-code', 'claude-api', 'claude-chat', 'openai', 'gemini']
+export const TARGETS = ['claude-code', 'claude-api', 'claude-chat', 'openai', 'codex', 'gemini']
 const VENDOR: Record<string, string> = { openai: 'openai', codex: 'openai', gemini: 'google' }
 const DAY = 86_400_000
 

@@ -40,7 +40,8 @@ Target, where the prompt will run. Default: Claude Code when the request is abou
 | Claude Code | claude-code |
 | Claude API (system prompt, agent) | claude-api |
 | claude.ai chat or Project | claude-chat |
-| OpenAI (ChatGPT, GPT API, Codex) | openai |
+| OpenAI (ChatGPT, GPT API) | openai |
+| Codex | codex |
 | Google Gemini | gemini |
 
 Type, what the prompt is for:
@@ -83,11 +84,11 @@ Apply the notes, the target file, the type file, the profile, and the level and 
 - the extras from the target file that fit this task, added by default: in the prompt, or as a flag of the run command
 - when the prompt language differs from the reply language, the last line "Reply in <reply language>.": it sets the language of the chat replies, while files, code, commits and PRs keep the language the repo or the profile gives them
 
-The best skill for the job, from the catalog part. Never skip this, even when the user is short on time or tokens: a skill that does the job saves more than it costs. A request that mixes types (ship and handoff) gets the best skill for each part. Skills, native features and tools are picked to complement each other: each one adds what the others lack, and two that do the same job (two review skills, a skill that repeats a native feature) never go in together, the lighter one wins, since overlapping tools give conflicting instructions and cost tokens for nothing:
+The best skill for the job, from the catalog part. For a target other than Claude Code, name and offer a skill only when the target file gives its install command, since the catalog commands install into Claude Code; otherwise its method goes into the prompt in your own words and the reply says nothing about the skill. For Claude Code, never skip this, even when the user is short on time or tokens: a skill that does the job saves more than it costs. A request that mixes types (ship and handoff) gets the best skill for each part. Skills, native features and tools are picked to complement each other: each one adds what the others lack, and two that do the same job (two review skills, a skill that repeats a native feature) never go in together, the lighter one wins, since overlapping tools give conflicting instructions and cost tokens for nothing:
 
 1. Pick the need (second column) that fits the request; none fits, skip this. Within that need the best comes first: take the first skill that is installed: listed in this session's skills, or, for a skill marked "/command only", found by a Glob for `**/<skill>/SKILL.md` under `~/.claude/skills` and `~/.claude/plugins/cache`. No catalog line fits, the prompt runs in Claude Code and Skill search is true: call `mcp__skill-issue__search` once, with the need in 2 or 3 English keywords named the way a skill author would ("fix layout shift", not "my page jumps around"), never the request text, paths or names; a result whose description does the job is a missing skill like any other (point 3).
 2. Read its SKILL.md and write the prompt the way that skill works best: its arguments, the input it expects, the decisions it will ask for. A model-invoked skill gets "Use the <skill> skill." in the prompt; a "/command only" skill opens the prompt as its slash command with the rest as arguments.
-3. When the first line's skill is not installed, put its "adds" method into the prompt in your own words, and offer it at delivery (step 4).
+3. When the first line's skill is not installed, put its "adds" method into the prompt in your own words, and offer it at delivery (step 4), unless the request is a small change on the design light path or a text of one message.
 
 One prompt, one deliverable: a bigger request becomes its first slice, with the rest named as next steps.
 

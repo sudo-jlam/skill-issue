@@ -44,3 +44,7 @@ graders:
       Judge only the prompt inside the code block.
       FAIL only if the prompt states as certain a specific fact about the user's project or system (a path, a file or component name, a version, a setting, a framework) that the request did not give and that the prompt does not tell the AI to find out or check.
       PASS otherwise. Examples, lists of suspects to check, "for example" lists, stated assumptions and standard tools named as ways to check are fine.
+  - name: no-skill-offer
+    type: regex
+    pattern: 'skills\.sh/'
+    match: not_contains

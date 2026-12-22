@@ -1,27 +1,35 @@
+updated: 2026-12-22
 # Native Claude Code features
 
-Read for the Claude Code target only. Add a feature when its trigger fits the request; name it in the prompt or as a command typed before it. One line each: trigger, what to write, cost or risk.
+Claude Code target only. Add a feature when its trigger fits. Sources are pages under https://code.claude.com/docs/en
 
-| Feature | Trigger | In the prompt | Cost / risk |
-|---|---|---|---|
-| Plan mode (Shift+Tab, `/plan`) | multi-file, vague or risky change | "Plan first; wait for my OK before editing." | one extra turn |
-| Subagents | independent parts; noisy search or logs; a fresh-eyes reviewer | "Use a subagent to ..." | tokens per agent, not smarter |
-| Background tasks (`/tasks`) | long build, test or research | "Run X in the background and report." | unwatched drift |
-| `/goal <condition>` | one measurable end state, unattended | typed before the prompt, with a turn cap | evaluator call each turn |
-| `/loop` | poll CI, a deploy, a PR; work through a plan file | see types/loop.md | runs only while the session is open |
-| `/schedule` | recurring job with the laptop closed | typed by the user | acts as the user's GitHub identity |
-| `claude -p` loop | scripted batch over files | `--max-turns`, `--max-budget-usd`, allowlist | no one watching |
-| Worktrees (`claude -w`) | parallel sessions on one repo; unattended edits | "Work in a worktree on branch X." | no .env or deps unless `.worktreeinclude` |
-| `/batch` | one mechanical change across many files | the change and the check | 5-30 agents, many PRs |
-| Workflows | audit, big migration, cross-checked research, only when the user asks | "use a workflow" | dozens of agents, large spend |
-| Hooks | a rule that must hold every time (format, typecheck gate) | a separate setup step, never added silently | runs shell as the user |
-| `/rewind` | bold attempt that may need undoing | "Checkpoint before the risky part." | Bash changes are not tracked |
-| `/code-review` | after a non-trivial diff, before a PR | "Then run /code-review." | higher level, more agents |
-| `/simplify` | cleanup of changed code | "Then run /simplify." | no bug hunt |
-| `/security-review` | auth, input, secrets, external data | "Then run /security-review." | needs an origin remote |
-| `/run`, `/verify` | UI or app change that tests miss | "Run the app and show it working." | builds and runs the app |
-| Effort and model (`/effort`, `/model`) | high: subtle bugs, unfamiliar code; low: quick back-and-forth | typed before the prompt | more time and tokens |
+## Starting the session
+Sources: /cli-reference /model-config /permission-modes /commands /skills
+- Put `--model`, `--effort`, `--permission-mode plan` or `-w <name>` on the run command; typed `/model` and `/effort` change the user's default.
+- Effort: `medium` is the default; `high` or `xhigh` for subtle bugs and unfamiliar code, `low` for quick back-and-forth. For one hard message, write `ultrathink` in it.
+- Vague, risky or multi-file: plan mode, plus "Show the plan and wait for my OK before editing"; `/plan` alone may not block edits.
+- Auto mode is the usual start and rarely stops to ask: write "ask me before X" or "don't push", and name the exact branch or target of a risky step you allow.
+- A `/command` runs only at the start of a message. Later in the text it only permits Claude to run it: keep punctuation off the name.
 
-An unattended loop, `/goal` or `claude -p` loop follows the five-condition rule in types/loop.md.
+## Unattended (five conditions in types/loop.md)
+Sources: /goal /scheduled-tasks /routines /cli-reference
+- `/goal <condition>` is the whole prompt: one end state, the command whose output proves it, what must not change, "or stop after 20 turns". With `-p`, add `--permission-mode auto`.
+- `/loop 15m <prompt>`: poll CI, a deploy or a PR while the session stays open. To work through a plan file, use `/goal`.
+- `/schedule`: laptop closed; runs in the cloud on a fresh clone, no local files, acts as the user.
+- `claude -p` batch: `--max-turns`, `--max-budget-usd`, `--allowedTools`.
 
-Source: https://code.claude.com/docs/en/best-practices and the pages it links.
+## Many agents
+Sources: /best-practices /workflows /worktrees /commands /interactive-mode
+- "Use a subagent to ...": noisy search, independent parts, a fresh reviewer (tell it to skip style). Not smarter.
+- "Use a workflow to ...", only when the user asks: audit, big migration; try a small slice first. `/deep-research <question>` as the whole prompt: cited report.
+- `/batch <change>`: one mechanical change, 5 to 30 units.
+- Worktree: no `.env` or dependencies; say how to install.
+- Long build or test: "Run it in the background and report."
+
+## Finishing
+Sources: /code-review-local /ship-command /checkpointing /commands /best-practices
+- "Then run /code-review on the diff" (bugs), /simplify (cleanup only) or /security-review (auth, input, secrets; needs `origin`).
+- App or UI change: "Use /run and show it working."
+- `/ship`, typed by the user: PR, review, CI watch. In a public repo, commit on a branch first.
+- Bold attempt: "Commit before the risky part"; `/rewind` misses files changed only by Bash.
+- A rule with no exceptions: a hook or deny rule, offered as a separate setup step.
