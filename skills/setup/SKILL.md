@@ -40,7 +40,7 @@ One AskUserQuestion, multiSelect, "The interview is enough (recommended)" first:
 - Instruction and memory files: CLAUDE.md, AGENTS.md and memory notes.
 - GitHub: their repositories, pull requests and the reviews those got.
 
-Say in one line before it: what is chosen is read in this session and goes through the model provider like any request; nothing is sent anywhere else, and the user approves the profile before it is saved. Skip this step for a new user (no past prompts) who does not code.
+Say in one line before it: what is chosen is read in this session and goes through the model provider like any request; nothing is sent anywhere else, and the user approves the profile before it is saved. Someone who does not code gets no GitHub and no instruction-files option. With past prompts, ask only "May I read your past prompts here to learn how you work?"; with none, or when the count is unknown, skip this step.
 
 GitHub, when chosen: run `gh auth status`. Logged in: use read-only `gh` commands. Not logged in or `gh` missing, offer: log in now by typing `! gh auth login`; give a public username, read through https://api.github.com without login (public data only, 60 requests per hour); or skip GitHub.
 
@@ -50,7 +50,7 @@ When a source was chosen, start one subagent with a fresh context and the brief 
 
 ## 6. Write the profile
 
-Draft from the template: facts with counts or quotes where the analysis gave them, guesses marked as guesses, the frictions from the interview under Dislikes, sections with nothing known left out. Show the draft, apply the user's corrections, then write `${CLAUDE_PLUGIN_DATA}/profile.md` with `updated: <today's date>`. Say in one line that it stays in the plugin data folder and is deleted when the plugin is uninstalled. When `${CLAUDE_PLUGIN_DATA}/learned.md` does not exist, create it with the layout in [../prompt/learning.md](../prompt/learning.md) and the level from interview.md; /prompt keeps it up to date from then on.
+Draft from the template: facts with counts or quotes where the analysis gave them, guesses marked as guesses, the frictions from the interview under Dislikes, sections with nothing known left out. Show the draft, apply the user's corrections, then write `${CLAUDE_PLUGIN_DATA}/profile.md` with `updated: <today's date>`. Say in one line that it stays in the plugin data folder and is deleted when the plugin is uninstalled. When `${CLAUDE_PLUGIN_DATA}/learned.md` does not exist, create it with the layout in [../prompt/learning.md](../prompt/learning.md) and the level from interview.md; /prompt adds a rule when they correct it.
 
 ## 7. Offers
 
