@@ -89,13 +89,15 @@ export async function context($: EngineInterface, request: string, options: Plug
   const root = $.plugin.root + '/skills/prompt/'
   const vendor = /chat ?gpt|openai|codex|\bgpt/i.test(request) ? 'openai' : /gemini/i.test(request) ? 'google' : 'anthropic'
   const isCode = vendor === 'anthropic' && !/claude\.ai|claude api|api claude/i.test(request)
-  const [profile, learned, learning, notes, target, native] = await Promise.all([
+  const [profile, learned, learning, notes, target, native, grill] = await Promise.all([
     get($, data + '/profile.md'),
     get($, data + '/learned.md'),
     get($, root + 'learning.md'),
     own($, 'notes/' + vendor + '.md'),
     isCode ? get($, root + 'targets/claude-code.md') : '',
     isCode ? get($, root + 'native.md') : '',
+    // The Improve button: reading the file would stop on a permission question
+    /^improve$/i.test(request.trim()) ? get($, root + 'grill.md') : '',
   ])
   given = [vendor, ...(isCode ? ['claude-code'] : [])]
   return [
@@ -106,6 +108,7 @@ export async function context($: EngineInterface, request: string, options: Plug
     part('levels', learning.split('## How the level changes the output\n')[1]?.split('\n## ')[0]?.trim() ?? ''),
     ...(isCode ? [part('target-claude-code', target), part('native', native)] : []),
     part('notes-' + vendor, notes),
+    ...(grill ? [part('improve', grill)] : []),
   ].join('\n\n')
 }
 

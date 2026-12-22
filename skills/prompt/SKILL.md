@@ -118,7 +118,7 @@ This reply is the last message, and it calls no tool: text before a tool call ca
 
 ## Afterwards
 
-- The request is only "improve", and this conversation holds a prompt from an earlier run: follow [grill.md](grill.md) on that prompt instead of steps 1 to 3, then deliver.
+- The request is only "improve", and this conversation holds a prompt from an earlier run: follow the improve part of the context (hooks off: [grill.md](grill.md)) on that prompt instead of steps 1 to 3, then deliver.
 - The user answers the prompt with a delivery in words ("copy it", "launch it", "send it to <session>"): do it, with the text exactly as shown.
 - The user corrects how prompts are written, in words meant to last ("always", "never", "from now on"): add one rule under `## Avoid` in `${CLAUDE_PLUGIN_DATA}/learned.md` (create it from the layout in [learning.md](learning.md)) and say "Learned: <rule> (tell me if that's wrong)." A correction about this one prompt changes only this prompt.
 - The user corrects something the profile states: offer the one-line fix to `${CLAUDE_PLUGIN_DATA}/profile.md`.

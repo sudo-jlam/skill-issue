@@ -145,6 +145,13 @@ test('a run draws the band by itself: the step, the target, the files and the sk
   await ui.unmount()
 })
 
+test('the Improve button gets its steps with the context, other requests do not', async ($, on) => {
+  const { text } = await start($, on, 'improve')
+  expect(text).toContain('shipped prompt/grill.md')
+  const again = await $.skill.prompt({ skill: 'skill-issue:prompt', text: 'Request: improve my site\n\nIf the request is empty, ask.', frontmatter: {}, source: 'plugin' })
+  expect(again.text).not.toContain('grill.md')
+})
+
 test('the context holds the profile, the Claude Code files and the notes; load adds the rest once', async ($, on) => {
   const { text } = await start($, on, 'fix it', { 'profile.md': '# me', '.version': '0.8.0', '.skills-tip': '' })
   expect(text).toContain('# me')
