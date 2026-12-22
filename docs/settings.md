@@ -11,6 +11,15 @@ Change them in Claude Code with `/plugin`, then skill-issue, then Configure.
 | Refresh prompting notes | on, off | on | Re-read the vendors' prompting guides in the background every 14 days. Off: use the notes shipped with the plugin. |
 | Search skills.sh | on, off | on | Look up audited skills on skills.sh for the need, through the skill-issue server. Sends only the need in a few words ([privacy](privacy.md)). Off: the shipped catalog only. |
 
+## Update
+
+```
+claude plugin marketplace update skill-issue
+claude plugin update skill-issue@skill-issue
+```
+
+Then run `/reload-plugins` or restart Claude Code. To skip these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it. Claude Code then checks for a new version in the background and loads it at the next start or `/reload-plugins`. Your settings, profile and rules are kept.
+
 ## After a reinstall
 
 The values live in `pluginConfigs."skill-issue@skill-issue"` of `~/.claude/settings.json`. A reinstall drops them. Set them again with Configure, or pipe them back in:

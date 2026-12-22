@@ -4,17 +4,13 @@
 
 # skill-issue
 
-> **Today** skill-issue is a Claude Code plugin: it writes prompts for Claude Code, the Claude API, claude.ai, ChatGPT, Codex and Gemini, but it runs inside Claude Code. **The goal** is to support every other tool and target later, with the plugin staying the full experience. See the [roadmap](ROADMAP.md).
-
-**Make no mistakes.** A Claude Code plugin that turns a rough request into a clear, ready prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini.
+Type a rough request in Claude Code. Get back a prompt with the scope, the limits and a way to check the work.
 
 ```
 /prompt a worksheet on fractions for my 10-year-old students
 /prompt a website for my flower shop
-/prompt the gap under the bluetooth panel looks off
+/prompt the add button falls off the screen on my phone
 ```
-
-You get up to 3 quick questions, then the prompt, the assumptions it made, and buttons to run, copy or improve it.
 
 ## Install
 
@@ -29,63 +25,47 @@ claude plugin install skill-issue@skill-issue
 
 Then open Claude Code and type `/prompt` and what you want. Once installed, it also works in the Code tab of the desktop app on the same computer.
 
-## Quick start
+## A real run
 
-1. In Claude Code, run `/skill-issue:setup` once: a short interview so prompts fit how you work. The first `/prompt` offers it too.
-2. Type `/prompt` and what you want, in your own words. Claude Code completes it to `/skill-issue:prompt`.
-3. Use the buttons under the prompt: run it here, copy it for another AI, improve it with a deeper round of questions, or open it in a new session.
-
-## Update
+The folder holds a small to-do page. You type:
 
 ```
-claude plugin marketplace update skill-issue
-claude plugin update skill-issue@skill-issue
+/prompt the add button falls off the screen on my phone
 ```
 
-Then run `/reload-plugins` or restart Claude Code. To skip these commands, turn on auto-update for the skill-issue marketplace in `/plugin`, then Marketplaces, or say yes when setup offers it: Claude Code checks for a new version in the background and loads it at the next start or `/reload-plugins`. Your settings, profile and rules are kept.
+You get this back (cut to the main lines):
 
-## Features
+> On my phone, the Add button of this to-do page falls off the screen. Fix it. The page is @index.html and @style.css.
+>
+> Expected: the whole Add button is visible and tappable next to the text field, with no sideways scrolling, on screens from 320px to 430px wide. On a desktop window the card keeps its current max width and look.
+>
+> Find the root cause and show me the line(s) that cause it before editing. [...]
+>
+> Check: use the run skill to open the page at 320, 360, 390 and 1280px wide. [...] If you can't run the check, say so instead of calling it fixed.
 
-- **Asks only what it can't guess**: none for a small, clear request, up to 3 short questions otherwise.
-- **Follows each vendor's own guide**: prompting notes from Anthropic, OpenAI and Google, re-read from their public guides every 14 days.
-- **Picks the best tools for the job, not the most**: a catalog built from the [skills.sh](https://skills.sh) leaderboard and its security audits, plus a live search of skills.sh for needs the catalog misses. Tools are picked to complete each other, never two that do the same job. Nothing is installed without your OK.
-- **Session tools, only when they fit**: setup offers context-mode, caveman or ponytail only when your answers or your session counts match one, and `/skill-issue:skills` shows what each one costs and saves.
-- **Remembers your corrections**: say "never do X" once and it becomes a rule for every later prompt.
+Under it, you read what it assumed: your phone's screen is between 320 and 430px wide. Buttons let you run the prompt, copy it, improve it or open it in a new session.
+
+## What you can expect
+
+- **Few questions.** The request above got none. A vague one gets up to 3.
+- **Your choice of AI.** It writes for Claude Code, the Claude API, claude.ai, ChatGPT, Codex and Gemini, using each vendor's prompting guide. You run it inside Claude Code.
+- **A skill that fits.** It picks one from a catalog built on [skills.sh](https://skills.sh) installs and security audits. Nothing is installed without your OK.
+- **It remembers corrections.** Say "never do X" once and it becomes a rule for later prompts.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/prompt <request>` | Writes the prompt (short for `/skill-issue:prompt`) |
-| `/skill-issue:setup` | A short interview that adapts to you, then the session tools and starter skills that fit |
-| `/skill-issue:skills` | Checks your skills: usage, overlaps, gaps |
+| `/skill-issue:setup` | A short interview, so prompts fit how you work |
+| `/skill-issue:skills` | Shows which skills you use, which overlap, which you miss |
 
-## Settings
+## Privacy
 
-Change them with `/plugin`, then skill-issue, then Configure. Values and details: [docs/settings.md](docs/settings.md).
+Your profile is a file on your machine. The skill search sends a few words describing the need, never your request. You can turn it off. [Details](docs/privacy.md).
 
-| Setting | Default |
-|---|---|
-| Reply language | auto: the language you write in |
-| Prompt language | auto: English for coding agents, your language for chat apps |
-| Questions before writing | auto |
-| Under the prompt | summary |
-| Refresh prompting notes | on |
-| Search skills.sh | on: sends only the need in a few words ([privacy](docs/privacy.md)) |
+## More
 
-## Docs
+[How it works](docs/how-it-works.md) · [Using Claude well](docs/guide.md) · [Use cases](docs/use-cases.md) · [Settings and updates](docs/settings.md) · [Evals](docs/evals.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-| Page | What's in it |
-|---|---|
-| [How it works](docs/how-it-works.md) | What you see, the buttons, the skill catalog, the files behind it |
-| [Using Claude well](docs/guide.md) | Beyond the prompt: when to start over, how to check, what to ignore |
-| [Use cases](docs/use-cases.md) | Who it helps, what it adds for each, and which skill to use when |
-| [Settings](docs/settings.md) | Every setting, its values, and how to restore them |
-| [Privacy](docs/privacy.md) | What it reads, what it stores, what leaves your machine |
-| [Evals](docs/evals.md) | Tests, eval cases, and how to run them |
-| [Changelog](CHANGELOG.md) | What changed in each version |
-| [Roadmap](ROADMAP.md) | What comes next: CI evals, then non-Claude targets |
-
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)
