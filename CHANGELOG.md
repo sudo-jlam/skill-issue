@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
 ### Added
 
 - Buttons under the prompt instead of a menu: Here, New session, Copy, Improve and Install. The prompt always shows, is saved in the plugin data folder, and nothing is typed twice. Here puts the prompt in the input box and takes the work of `/prompt` out of the conversation. New session opens a terminal, or a herdr tab, at the effort and model the prompt asks for.
@@ -35,8 +37,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The prompt could stay hidden behind the menu.
 - Seven audit verdicts in the catalog were out of date, two of them now Fail.
 - The search never sends a path, an address or a long request, and turning it off removes the tool.
-- The search backend answers an error when skills.sh is over its quota, and marks an incomplete answer so it is not kept a day (needs a deploy).
+- The search backend answers an error when skills.sh is over its quota, and marks an incomplete answer so it is not kept a day (live once the server is redeployed).
 - A compaction no longer brings back the text of a finished `/prompt`.
+
+## [0.7.1] - 2026-12-21
+
+### Changed
+
+- Prompts for Claude Code tell the AI to ask its questions with the AskUserQuestion tool, 2 to 4 options each, the recommended one first, unless the user asks for plain text.
+- The README says an update loads at the next start or `/reload-plugins`, and that auto-update checks for new versions in the background.
 
 ## [0.7.0] - 2026-12-21
 
