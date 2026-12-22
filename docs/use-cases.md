@@ -37,6 +37,22 @@ Folklore that does not help: tips and threats ([2508.00614](https://arxiv.org/ab
 | Non-native English speaker | short request in broken English | a clear prompt in plain English, the reply in their language | any | none needed |
 | ChatGPT or Gemini user | "a prompt for ChatGPT that..." | written for that app, no Claude Code commands, no personal paths | any | none needed |
 
+## Which skill, when: the mattpocock-skills path
+
+[mattpocock-skills](https://github.com/mattpocock/skills) covers a project from the first idea to the last review. `/prompt` gives the first command and names the next ones.
+
+| You want to | Type | Then |
+|---|---|---|
+| Create a small app | `/grill-me` and your idea | `/implement` in the same session |
+| Create a big app | `/setup-matt-pocock-skills` once, then `/grill-me` | `/to-spec`, `/to-tickets` in that same session, then `/implement <ticket>` in a new session for each ticket |
+| Start when the idea is still foggy | `/wayfinder` | `/to-spec` |
+| Add a feature to an existing project | `/grill-with-docs` | `/implement` |
+| Sort incoming issues | `/triage` | `/implement <issue>` |
+| Carry the work to a new session | `/handoff` | paste it there |
+| Learn from the session | `/retro`, before closing it | |
+
+`/implement` writes tests first, runs its own review and commits on the current branch. `/grill-with-docs` calls `domain-modeling`, which failed the Snyk audit on 2026-12-22; `/grill-me` passes all three and does the same interview without writing docs.
+
 ## Sources for the personas
 
 [Anthropic Economic Index](https://www.anthropic.com/research/anthropic-economic-index-january-2026-report), [Anthropic Education Report](https://www.anthropic.com/research/anthropic-education-report-how-university-students-use-claude), [Stack Overflow 2025 survey](https://stackoverflow.co/company/press/archive/stack-overflow-2025-developer-survey/), [Figma 2025 AI report](https://www.figma.com/blog/figma-2025-ai-report-perspectives/), [Nielsen Norman Group, the articulation barrier](https://www.nngroup.com/articles/ai-articulation-barrier/), [Liang et al., detectors and non-native writers](https://arxiv.org/abs/2304.02819).

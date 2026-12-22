@@ -1,7 +1,7 @@
 import type { EngineInterface, PluginOptions } from 'claude-code'
 
 // What /prompt reads: the fixed part goes after the skill's text, the rest comes from one `load` call.
-export const TYPES = ['task', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
+export const TYPES = ['task', 'app', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
 export const TARGETS = ['claude-code', 'claude-api', 'claude-chat', 'openai', 'gemini']
 const VENDOR: Record<string, string> = { openai: 'openai', codex: 'openai', gemini: 'google' }
 const DAY = 86_400_000
@@ -111,7 +111,8 @@ export async function context($: EngineInterface, request: string, options: Plug
 
 export async function load($: EngineInterface, types: string[], target: string) {
   const root = $.plugin.root + '/skills/prompt/'
-  const known = types.filter(t => TYPES.includes(t)).slice(0, 2)
+  // An app prompt builds on the task file, and the catalog has its skills under #task
+  const known = (types.includes('app') ? ['app', 'task'] : types).filter(t => TYPES.includes(t)).slice(0, 2)
   const vendor = VENDOR[target] ?? 'anthropic'
   const [files, where, native, notes, catalog] = await Promise.all([
     Promise.all(known.map(async t => part('type-' + t, await get($, root + 'types/' + t + '.md')))),

@@ -47,7 +47,8 @@ Type, what the prompt is for:
 
 | Type | When |
 |---|---|
-| task | build or change something, new project included |
+| task | build or change something |
+| app | create an app or a product, add a big feature, sort a pile of issues |
 | debug | something is broken, slow or regressed |
 | design | look, layout, motion, mockups, variants |
 | pr | a pull request or an issue |
