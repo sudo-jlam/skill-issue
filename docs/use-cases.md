@@ -29,8 +29,8 @@ Folklore that does not help: tips and threats ([2508.00614](https://arxiv.org/ab
 | Frontend or UI developer | "make it look nicer" | taste words turned into concrete specs, scope, before and after screenshots | design | frontend-design, apple-design, better-ui |
 | Designer | "it looks too AI-made, make it premium" | named generic patterns to remove, directions to pick from | design | ui-ux-pro-max, apple-design |
 | Anyone with janky motion | "it stutters when I scroll" | find the property that forces layout, measure frames before and after | debug, design | animation-performance |
-| Game modder | "the game freezes since I added a mod" | versions, logs, one change at a time, a backup first | debug, ops | diagnosing-bugs |
-| Linux user | "black screen after the driver update" | evidence from the TTY first, an undo path, OK before risky commands | ops | diagnosing-bugs |
+| Game modder | "the game freezes since I added a mod" | versions, logs, one change at a time, a backup first | debug, ops | systematic-debugging |
+| Linux user | "black screen after the driver update" | evidence from the TTY first, an undo path, OK before risky commands | ops | systematic-debugging |
 | Developer shipping | "release 1.2 and push, as usual" | the project's own release pattern, account check, tag and release verified | ship | `/code-review`, `/ship` |
 | Developer with a long job | "migrate the tests overnight, max $10" | a machine check, a branch, a hard budget cap, a PR to review | loop | `/goal`, `/loop`, `claude -p` |
 | Writer or office worker | "rewrite this, less stiff" | the source text in full, the reader, what stays, no new facts | writing | stop-slop |
