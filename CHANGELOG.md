@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `/prompt` also asks when a number changes (weekends, holidays, seasons) and what happens when nothing is left, and no longer guesses an outcome your customers would notice.
+- Prompts for small changes no longer add `/code-review`: in the benchmark, runs with it took about twice the time and cost, with no clear gain in checks passed.
+
 ## [0.9.0] - 2026-12-23
 
 ### Added
