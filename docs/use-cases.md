@@ -32,7 +32,8 @@ Folklore that does not help: tips and threats ([2508.00614](https://arxiv.org/ab
 | Game modder | "the game freezes since I added a mod" | versions, logs, one change at a time, a backup first | debug, ops | systematic-debugging |
 | Linux user | "black screen after the driver update" | evidence from the TTY first, an undo path, OK before risky commands | ops | systematic-debugging |
 | Developer shipping | "release 1.2 and push, as usual" | the project's own release pattern, account check, tag and release verified | ship | `/code-review`, `/ship` |
-| Developer with a long job | "migrate the tests overnight, max $10" | a machine check, a branch, a hard budget cap, a PR to review | loop | `/goal`, `/loop`, `claude -p` |
+| Developer with a long job | "migrate the tests overnight, max $10" | a machine check, a branch, a hard budget cap, a PR to review | loop | `/goal`, `claude -p` |
+| Anyone waiting on a build or a deploy | "tell me when it is deployed" | what to check, what to report, when to stop | loop | `/loop` |
 | Writer or office worker | "rewrite this, less stiff" | the source text in full, the reader, what stays, no new facts | writing | stop-slop |
 | Non-native English speaker | short request in broken English | a clear prompt in plain English, the reply in their language | any | none needed |
 | ChatGPT or Gemini user | "a prompt for ChatGPT that..." | written for that app, no Claude Code commands, no personal paths | any | none needed |

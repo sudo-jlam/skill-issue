@@ -21,7 +21,7 @@ scripts/eval-numbers.sh -j 4
 ```
 
 - `--case <glob>` picks cases. Given twice, only the last `--case` counts.
-- `--max-cost-usd` caps the spend; the script sets $8 by default. A full pass of one run each costs about $7.
+- `--max-cost-usd` caps the spend; the script sets $12 by default. A full pass of one run each costs about $7.50.
 - The script uses `--ablation none`. Run `claude plugin eval` by hand for the no-plugin arm.
 
 A case costs about $0.18 with the judge. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
@@ -156,3 +156,49 @@ In a long conversation the switch to Sonnet costs more than it saves, since Sonn
 | teacher-quiz | 100% | 95% | 10.6 s | 44,051 | 1,384 | 0.058 | Teacher asking for a quiz with an answer key |
 | ui-tweak-screenshot | 100% | 100% | 16.5 s | 45,464 | 2,337 | 0.071 | Small UI change described from a screenshot |
 | vibe-app | 95% | 100% | 18.1 s | 45,901 | 2,479 | 0.074 | Vibe coder asking for an app like an existing product |
+
+## Choosing a skill
+
+What "good" means here, fixed on 2026-12-23 before the second blind set was opened:
+
+| Measure | What it says | Target |
+|---|---|---|
+| Found | of the skills a careful expert would use, how many it names | 90% |
+| Useful | of the skills it names, how many an expert would accept | 95% |
+| None | of the requests that need no skill, how many get none | 98% |
+| Exact | requests with every skill found and none too many | 90% |
+| Cost | what the choice adds to a run | under $0.02 and 10 s |
+| Gain | hidden checks passed by the finished work, with the skill against without | above 0, interval included |
+
+The last one matters most: a perfect choice of useless skills is worth nothing. A target is met on requests nobody used to write the rules.
+
+`python3 benchmarks/choice.py` measures the first three and Exact (`--check` is free).
+
+**160 requests by people who know nothing of the plugin.** Sixteen invented people (a nurse, a baker, a student, a bank's systems engineer, a retired carpenter...), played by Claude, each wrote what they would really type, in French or English. Three judges, also Claude, who saw only the request and the bare list of skills, said what they would hand over. Each judge, and the plugin, is scored on what the two others said. Two runs each, Sonnet 5.6 at low effort, 2026-12-23:
+
+| | Found | Useful | None |
+|---|---|---|---|
+| 0.9.1 | 64% | 88% | 97% |
+| Now | **93%** | **97%** | **99%** |
+| The three judges themselves | 74 to 100% | 93 to 100% | 98 to 100% |
+
+**60 requests written before their author saw the catalog**, opened once the rules were frozen, 28 skills to find:
+
+| | Exact | Found | None | Needless skills a run |
+|---|---|---|---|---|
+| 0.9.1, 2 runs | 51 of 60 | 70% | 35 of 35 | 2.5 |
+| Now, 3 runs | 54 of 60 (89%) | 80% | 35 of 35 | 1 |
+
+What is missed is mostly the second skill of a request that holds two jobs: the need is understood 26 times out of 28, and the skill then left out. Found is under its target on this set.
+
+**Does the chosen skill make the work better? Not shown.** Two skills, four tasks, hidden checks on the finished code, 96 runs with Sonnet 5.6 (the task files are not in this repo):
+
+| | Without | Skill installed | Its method in the prompt |
+|---|---|---|---|
+| better-accessibility | 100% | 98.1% | 99.4% |
+| systematic-debugging | 100% | 100% | 100% |
+| Median cost of a run | $0.09 | $0.14 | $0.11 |
+
+Sonnet passes these tasks alone, so they are too easy to show a gain, and the skill only cost more. Harder tasks are the next step.
+
+Limits: the people and the judges are AI, not customers, and only the choice was tested, without the rest of `/prompt`. With 60 requests, a share of 90% is known to about 8 points.

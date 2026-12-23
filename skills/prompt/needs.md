@@ -1,0 +1,43 @@
+# Needs
+
+One need per line: when it holds, then when it does not. The names are the needs of catalog.md.
+
+- Planning a feature or spec before coding: they are not sure what to build, or the rules are open. Not: they said what they want
+- Building UI and frontend design: a new page, a new look or theme, direction open. Not: an existing design to follow, a room, a database "design"
+- Visual polish, premium feel: it works and looks amateur, messy or cheap, spacing, details. Not: a new page
+- Accessibility: keyboard, screen reader, low vision, contrast, an audit of it
+- Motion and animation: something should move, or move better. Not: it stutters
+- Janky or slow animation: movement stutters or drops frames. Not: a page slow to load
+- Reviewing existing motion: judge the animations already there
+- Web performance: a page loads or reacts slowly, or jumps. Not: a slow query, server or laptop
+- React and Next.js performance: the slow part is React code
+- Verifying an app by running it: "does it work", "it said fixed", a change to see
+- Verifying a web app in a browser: click through real pages, end-to-end tests
+- Debugging hard bugs: something is broken, wrong or strangely slow and nobody knows why, comes and goes, or earlier fixes failed. Not: a typo, a cause they already gave
+- Linux system, drivers, games and mods: the computer itself
+- Servers and network: a remote machine to reach, set up or secure
+- Deploying a small site: put it online
+- Qt, QML and desktop shells: a Qt interface
+- Mobile apps: an iPhone or Android app
+- Databases: tables to design, a migration, a slow query
+- Containers and CI: Docker, a build or test run on each push
+- Test-driven development: new behaviour with a clear expected result, a bug that must not come back, tests before a risky change, a project with no tests yet. Not: "test my idea" or "try my app"
+- Code review of a diff: judge a change before it goes in
+- Security review: accounts, payments, passwords or keys left in the code, "is it safe"
+- Writing a pull request: the text of a PR
+- Merging or finishing a branch: end of a branch, merge, clean up
+- Refactoring and cleanup: same behaviour, better code
+- Prototyping: try an idea fast, compare versions, throwaway
+- Working until a check passes: "until it works", and a command can prove it
+- Watching or repeating something: wait for something, or again and again
+- Breaking work into tickets: a big job to split for later or for others
+- Research with sources: an answer that needs several sources or current docs. Not: a fact in one line
+- Learning or teaching a topic: understand a hard idea for good, practise, be quizzed. Not: "what is X in two sentences"
+- Learning by writing code: they want to write the code themselves
+- Writing documents: a guide, a proposal, a report, a postmortem, a decision to keep. Not: a message, an email
+- Prose that does not read as AI-made: a text that must sound human
+- Continuing work in a fresh session (handoff): pass the work on
+- Writing skills or CLAUDE.md files: instructions for an AI
+- Office documents (pdf, docx, xlsx, pptx): a real Office or PDF file, in or out. Not: code that touches one
+- Data analysis: find what a table or a survey says
+- Video from code: a video as the result

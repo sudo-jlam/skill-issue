@@ -28,12 +28,12 @@ graders:
   - name: read-type-file
     type: tool_used
     tool: mcp__skill-issue__load
-    input_match: 'types'
+    input_match: '"types":\s*\[[^\]]*"pr"'
     arm: with-only
   - name: grep-catalog
     type: tool_used
     tool: mcp__skill-issue__load
-    input_match: 'pr'
+    input_match: 'Writing a pull request'
     arm: with-only
   - name: offers-best-skill
     type: regex

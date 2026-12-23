@@ -30,7 +30,7 @@ graders:
   - name: read-type-file
     type: tool_used
     tool: mcp__skill-issue__load
-    input_match: 'types'
+    input_match: '"types":\s*\[[^\]]*"learn"'
     arm: with-only
   - name: learn-content
     type: llm

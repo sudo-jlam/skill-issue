@@ -17,12 +17,16 @@ export type Ready = {
   isAppNamed?: boolean
   // Its folder is not the one this session runs in
   isElsewhere?: boolean
+  // From /cook: the prompt that runs every chapter without a stop, and where the project stands
+  cook?: { full?: string; chapter: number; chapters: number }
   // A plugin was installed for it: only a new session has it
   isNewOnly?: boolean
 }
+// The /cook that is running: its map, and its chapters for the line above the box
+export type Dish = { title: string; map: string; next: string; chapters: { name: string; steps: { mark: ' ' | 'x' | '~' | '!'; name: string; kind: 'check' | 'look' | 'ask'; check: string }[] }[] }
 
 declare module 'claude-code' {
   interface PluginState {
-    'skill-issue': { bar: Bar | null; fill: number; run: Run; ready: Ready | null }
+    'skill-issue': { bar: Bar | null; fill: number; run: Run; ready: Ready | null; dish: Dish | null; view: 'columns' | 'tree' }
   }
 }

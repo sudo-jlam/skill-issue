@@ -21,3 +21,8 @@ jobs:
       - run: claude plugin test .
       - run: node --test backend/test-search.ts
       - run: scripts/test-signals.sh
+      # `/prompt -q` cuts the skill's text at these lines (shaped in hooks/register.tsx), and tests cannot read files
+      - run: |
+          for l in '## Settings' '## 1. Context' '## 4. Deliver' '- Questions: ${user_config.questions}'; do
+            grep -qxF -- "$l" skills/prompt/SKILL.md || { echo "SKILL.md lost the line $l"; exit 1; }
+          done

@@ -2,6 +2,9 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PromptSubmitInput } from 'claude-code'
 
 import type { Ready } from '../types'
+import { remember } from './cook'
+import { isKnown } from './owners'
+import { absolute, dataDir, quote, shellPath, slug } from './lib'
 
 const ready = atom({ plugin: 'skill-issue', key: 'ready' } as const, null as Ready | null)
 
@@ -69,31 +72,29 @@ export const parse = (reply: string): Omit<Ready, 'path'> | null => {
   const plan = all.find(b => b !== prompt && /Plan file: `[^`]+`\s*$/.test(reply.slice(0, b.start)))
   const planPath = plan && reply.slice(0, plan.start).match(/Plan file: `([^`]+)`\s*$/)?.[1]
   return {
-    text: prompt.text,
+    // A first "-" would be read as an option of claude
+    text: prompt.text.replace(/^(?=-)/, ' '),
     folder: run?.[1]?.replace(/^"|"$/g, ''),
     name: pick(flags, /-n "([^"`]{1,60})"/) ?? 'Prompt',
     effort: pick(flags, /--effort (low|medium|high|xhigh|max)\b/),
     model: pick(flags, /--model ([a-z][\w.-]{1,40})/),
     isPlanMode: /--permission-mode plan\b/.test(flags) || undefined,
     skill: run ? pick(reply.slice(prompt.end), /https:\/\/(?:www\.)?skills\.sh\/([\w.-]+\/[\w.-]+\/[\w.-]+)/) : undefined,
-    plan: plan && planPath && /^(~|\/)[^\0]*\.md$/.test(planPath) && !planPath.includes('..') ? { path: planPath, text: plan.text } : undefined,
+    plan: plan && planPath && /^~\/\.claude\/plans\/[\w-][\w.-]*\.md$/.test(planPath) ? { path: planPath, text: plan.text } : undefined,
   }
 }
 
-export const slug = (name: string) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'prompt'
-
 type Install = { argv: string[]; plugin?: string; isCommand: boolean }
 // The install command comes from the audited sources, never from the reply: a page the model read could have changed it.
-export const installOf = (skill: string, sources: string[]): Install | undefined => {
+export const installOf = (skill: string, catalog: string, answers: string[] = []): Install | undefined => {
   const [owner = '', repo = '', name = ''] = skill.split('/')
-  for (const source of sources) {
-    for (const line of source.split('\n')) {
-      if (!line.includes('**' + name + '** (' + owner + '/' + repo + ')')) continue
-      const command = pick(line, /install: `((?:claude plugin install|npx skills add) [\w./@ -]+)`/)
-      if (command) return { argv: command.split(' '), plugin: pick(command, /^claude plugin install ([\w.-]+)/), isCommand: line.includes('invoke: /command only') }
-    }
-    if (source.includes('"id":"' + skill + '"')) return { argv: ['npx', 'skills', 'add', owner + '/' + repo, '--skill', name, '-a', 'claude-code', '-g', '-y'], isCommand: false }
+  for (const line of catalog.split('\n')) {
+    if (!line.includes('**' + name + '** (' + owner + '/' + repo + ')')) continue
+    const command = pick(line, /install: `((?:claude plugin install|npx skills add) [\w./@ -]+)`/)
+    if (command) return { argv: command.split(' '), plugin: pick(command, /^claude plugin install ([\w.-]+)/), isCommand: line.includes('invoke: /command only') }
   }
+  // An answer is text of strangers: it only says that the skill exists, and the command is ours
+  if (isKnown(owner) && /^[\w.-]+$/.test(repo + name) && answers.some(a => a.includes('"id":"' + skill + '"'))) return { argv: ['npx', 'skills', 'add', owner + '/' + repo, '--skill', name, '-a', 'claude-code', '-g', '-y'], isCommand: false }
   return undefined
 }
 
@@ -104,11 +105,10 @@ export const withSkill = (text: string, name: string, how: Install) => {
   return how.isCommand ? '/' + full + ' ' + text : 'Use the ' + full + ' skill.\n\n' + text
 }
 
-const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
-const args = (r: Ready) => ['claude', '-n', r.name, ...(r.model ? ['--model', r.model] : []), ...(r.effort ? ['--effort', r.effort] : []), ...(r.isPlanMode ? ['--permission-mode', 'plan'] : [])]
-const shellPath = (p: string) => (p === '~' ? '"$HOME"' : p.startsWith('~/') ? '"$HOME"' + quote(p.slice(1)) : quote(p))
+// The name comes from the reply: it never becomes an option of its own
+const args = (r: Ready) => ['claude', '-n', r.name.replace(/^[-\s]+/, '') || 'Prompt', ...(r.model ? ['--model', r.model] : []), ...(r.effort ? ['--effort', r.effort] : []), ...(r.isPlanMode ? ['--permission-mode', 'plan'] : [])]
 export const command = (r: Ready, claude?: string) =>
-  ['cd', shellPath(r.folder ?? '~'), '&&', ...args(r).map((a, i) => (i === 0 ? (claude ? quote(claude) : a) : a.startsWith('-') ? a : quote(a))), '"$(cat ' + quote(r.path) + ')"'].join(' ')
+  ['cd', shellPath(r.folder ?? '~'), '&&', ...args(r).map((a, i) => (i === 0 ? (claude ? quote(claude) : a) : /^--?[a-z-]+$/.test(a) ? a : quote(a))), '"$(cat ' + quote(r.path) + ')"'].join(' ')
 
 // This session's tab in herdr's own listing: the new one opens right after it
 export const place = (listing: string, terminal: string) => {
@@ -118,16 +118,6 @@ export const place = (listing: string, terminal: string) => {
     if (i >= 0) return { space: s.id, index: i + 2 }
   }
   return undefined
-}
-
-async function dataDir($: EngineInterface) {
-  return (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA ?? ''
-}
-// Undefined when the home folder is unknown, as on Windows without sh
-async function absolute($: EngineInterface, path: string) {
-  if (!path.startsWith('~')) return path
-  const home = (await $.process.run(['sh', '-c', 'printf %s "$HOME"']).catch(() => undefined))?.stdout
-  return home ? home + path.slice(1) : undefined
 }
 
 export async function submitted($: EngineInterface, e: PromptSubmitInput) {
@@ -182,6 +172,21 @@ export function ended() {
   return isAfter ? answer : ''
 }
 
+// The project's own folder: a prompt for another one is not offered here. The home folder means no project.
+async function elsewhere($: EngineInterface, where?: string) {
+  const folder = (await absolute($, where ?? '~'))?.replace(/\/+$/, '')
+  const cwd = await $.session.cwd().catch(() => undefined)
+  return (where !== undefined && where !== '~' && !!folder && !!cwd && !(cwd + '/').startsWith(folder + '/')) || undefined
+}
+
+export async function offerCook($: EngineInterface, r: Ready) {
+  wasCode = true
+  const path = (await dataDir($)) + '/prompts/cook-' + slug(r.name) + '.md'
+  await $.fs.write(path, r.text + '\n')
+  const isElsewhere = await elsewhere($, r.folder)
+  await update($, ready, () => ({ ...r, path, isElsewhere }))
+}
+
 export async function offer($: EngineInterface, reply: string) {
   const found = parse(reply)
   if (!found) return
@@ -191,11 +196,8 @@ export async function offer($: EngineInterface, reply: string) {
   const stamp = new Date(await $.clock.now()).toISOString().slice(5, 16).replace(/\D/g, '')
   const path = (await dataDir($)) + '/prompts/' + slug(found.name) + '-' + stamp + '.md'
   await $.fs.write(path, found.text + '\n')
-  // A prompt for another project names that project's files. The home folder means no project.
-  const folder = (await absolute($, found.folder ?? '~'))?.replace(/\/+$/, '')
-  const cwd = await $.session.cwd().catch(() => undefined)
-  const isElsewhere = found.folder !== undefined && found.folder !== '~' && !!folder && !!cwd && !(cwd + '/').startsWith(folder + '/')
-  await update($, ready, () => ({ ...found, path, isAppNamed, isElsewhere: isElsewhere || undefined }))
+  const isElsewhere = await elsewhere($, found.folder)
+  await update($, ready, () => ({ ...found, path, isAppNamed, isElsewhere }))
 }
 
 type Press = { surface: 'terminal' | 'desktop' | 'mobile' | 'vscode' }
@@ -278,13 +280,14 @@ async function launch($: EngineInterface, r: Ready, press: Press) {
 }
 
 async function install($: EngineInterface, r: Ready) {
-  const data = await dataDir($)
-  const files = await Promise.all([data + '/catalog.md', $.plugin.root + '/skills/prompt/catalog.md'].map(p => $.fs.read(p).catch(() => '')))
+  // The refreshed copy of the catalog was written by a model that read the web, and an old answer may no longer pass
+  const shipped = await $.fs.read($.plugin.root + '/skills/prompt/catalog.md').catch(() => '')
   const keys = (await $.store.keys()).filter(k => k.startsWith('search:'))
-  const hits = await Promise.all(keys.map(async k => ((await $.store.get(k)) as { text: string }).text))
-  const how = installOf(r.skill ?? '', [...files, ...hits])
+  const now = await $.clock.now()
+  const hits = await Promise.all(keys.map(async k => (await $.store.get(k)) as { at: number; text: string } | undefined))
+  const how = installOf(r.skill ?? '', shipped, hits.flatMap(h => (h && now - h.at < 86_400_000 ? [h.text] : [])))
   const name = r.skill?.split('/').pop() ?? ''
-  if (!how) return $.ui.toast(name + ' is not in the audited list')
+  if (!how) return $.ui.toast(name + ' is not in the audited list: install it from its page')
   $.ui.toast('Installing ' + name + '…')
   const run = await $.process.run(how.argv, { timeoutMs: 120_000 }).catch(() => undefined)
   if (run?.exitCode !== 0) return $.ui.toast(name + ' did not install')
@@ -312,8 +315,33 @@ async function isTyping($: EngineInterface, digit: number) {
   return text !== ''
 }
 
+// The same project with no stop between chapters: its file says so, and its prompt covers all of them
+async function noStops($: EngineInterface, r: Ready): Promise<Ready> {
+  const text = r.cook?.full ?? r.text
+  await $.fs.write(r.path, text + '\n')
+  return { ...r, text, plan: r.plan && { ...r.plan, text: /^stops:.*$/m.test(r.plan.text) ? r.plan.text.replace(/^stops:.*$/m, 'stops: none') : r.plan.text.replace(/^(# .*)$/m, '$1\nstops: none') } }
+}
+
+function cookButtons($: EngineInterface, r: Ready) {
+  const isFirst = r.cook?.chapter === 1
+  // A long conversation reads everything again at each step: a big project goes on in a new one
+  const isBig = (r.cook?.chapters ?? 0) >= 4 && !isFirst
+  const canRunHere = !r.isElsewhere && !isBig
+  const go = async (press: Press, wanted: Ready) => {
+    if (!(await remember($, wanted))) return
+    await (canRunHere ? here($, wanted, press) : launch($, wanted, press))
+    if (canRunHere) $.ui.toast('Press Enter to start')
+  }
+  return [
+    { key: 'here', label: isFirst ? 'Start' : 'Continue', hotkey: '1' as string | undefined, run: async (press: Press) => { if (!(await isTyping($, 1))) await go(press, r) } },
+    ...(r.cook?.full ? [{ key: 'full', label: 'No stops', hotkey: undefined, run: async (press: Press) => go(press, await noStops($, r)) }] : []),
+    ...(canRunHere ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: async (press: Press) => { if (await remember($, r)) await launch($, r, press) } }] : []),
+  ]
+}
+
 // The best one first. What opens a session or installs has no digit.
 export function buttons($: EngineInterface, r: Ready) {
+  if (r.cook) return cookButtons($, r)
   const canRunHere = !r.isNewOnly && !r.isElsewhere && !(r.isPlanMode && r.text.startsWith('/'))
   const inPlace = { key: 'here', label: r.folder ? 'Here' : 'Do it here', run: (press: Press) => here($, r, press) }
   // A lesson or a letter with no app named: the Claude already open can write it

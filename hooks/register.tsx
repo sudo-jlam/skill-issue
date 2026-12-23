@@ -1,20 +1,29 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Bar, Ready, Run } from '../types'
-import { TARGETS, TYPES, context, load, shown } from './context'
-import { boosted, buttons, ended, offer, running, started, stepped, submitted, worked } from './deliver'
+import type { Bar, Dish, Ready, Run } from '../types'
+import { TARGETS, TYPES, context, flags, load, shown } from './context'
+import type { Mode } from './context'
+import { call, chapterOver, check, dots, follow, forget, fresh, guard, isCooking, isPending, keep, rest, resume, served } from './cook'
+import { boosted, buttons, ended, offer, offerCook, running, started, stepped, submitted, worked } from './deliver'
+import { UNAVAILABLE, trusted } from './owners'
+import { KINDS, remember } from './memory'
+import type { Lesson } from './memory'
 
 const SEARCH = 'mcp__skill-issue__search'
 const LOAD = 'mcp__skill-issue__load'
+const PLAN = 'mcp__skill-issue__plan'
+const CHECK = 'mcp__skill-issue__check'
+const REMEMBER = 'mcp__skill-issue__remember'
+const MAP = 'skill-issue-map'
 
 // Our Vercel function in backend/: it searches skills.sh and keeps skills with three Pass audits.
 export const SEARCH_URL = 'https://skill-issue-search.vercel.app/api/search'
 const DAY = 86_400_000
 const KEPT = 50
-export const UNAVAILABLE = 'search unavailable: use the catalog lines only'
+export { UNAVAILABLE }
 
-// One gag per step, after the real facts, like a game's loading screen.
+// A gag after the real facts, like a game's loading screen.
 export const GAGS = [
   'collecting skill points',
   'patching skill issues',
@@ -47,7 +56,17 @@ export const GAGS = [
   'avoiding two skills that clash',
   'trading tokens for answers',
 ]
-let seed = 0
+// Rare, so they stay funny: about one run in four, at one step of it, and none twice before all have been seen
+let gag = { text: '', step: 0 }
+async function drawGag($: EngineInterface) {
+  gag = { text: '', step: 0 }
+  if (Math.random() >= 0.25) return
+  const kept = (await $.store.get('gags').catch(() => undefined)) as number[] | undefined
+  const left = Array.isArray(kept) && kept.length > 0 ? kept.filter(i => GAGS[i]) : GAGS.map((_, i) => i)
+  const i = left[Math.floor(Math.random() * left.length)] ?? 0
+  gag = { text: GAGS[i] ?? '', step: 1 + Math.floor(Math.random() * 3) }
+  await $.store.set('gags', left.filter(x => x !== i)).catch(() => undefined)
+}
 
 // The band's state: the step shown, how far the link into it has filled, and what this run did.
 export const bar = atom({ plugin: 'skill-issue', key: 'bar' } as const, null as Bar | null)
@@ -55,6 +74,10 @@ const fill = atom({ plugin: 'skill-issue', key: 'fill' } as const, 1)
 const run = atom({ plugin: 'skill-issue', key: 'run' } as const, { questions: 0 } as Run)
 // The same value as in deliver.ts: a file reads an atom through its own const
 const ready = atom({ plugin: 'skill-issue', key: 'ready' } as const, null as Ready | null)
+
+const dish = atom({ plugin: 'skill-issue', key: 'dish' } as const, null as Dish | null)
+const view = atom({ plugin: 'skill-issue', key: 'view' } as const, 'columns' as 'columns' | 'tree')
+const TONES = { done: 'success', now: 'claude', blocked: 'warning', todo: undefined } as const
 
 // The track: one dot per step on a line, the link into the current step filled by `fill`.
 export const track = (step: number, total: number, fill: number) => {
@@ -85,6 +108,7 @@ export const facts = (r: Run) =>
 // What each step of /prompt does, said first on line 2, so the band explains the wait
 const DOING: Record<string, string> = {
   context: 'reading your profile and notes',
+  quick: 'reading your profile, no questions',
   questions: 'asking what is unclear',
   draft: 'writing the prompt',
 }
@@ -107,29 +131,52 @@ export const lineTwo = (info: string, used: string[], gag: string, width: number
   const size = (segs: Seg[]) => segs.reduce((a, s) => a + s.text.length, 0)
   const facts: Seg[] = info ? [{ text: info, tone: 'dim' }] : []
   const sk = usedSegs(used)
-  for (const line of [join([facts, sk, [{ text: gag + '…', tone: 'gag' }]]), join([facts, sk])]) {
+  for (const line of [join([facts, sk, gag ? [{ text: gag + '…', tone: 'gag' }] : []]), join([facts, sk])]) {
     if (2 + size(line) <= room) return [{ text: '  ', tone: 'dim' }, ...line]
   }
   const left = room - 2 - size(sk) - (sk.length > 0 ? sep.text.length : 0)
   return [{ text: '  ', tone: 'dim' }, ...join([[{ text: left > 1 ? info.slice(0, left - 1) + '…' : '', tone: 'dim' }], sk])]
 }
 
-// The re-attached skills without /prompt, which is done once its turn ends; setup and skills go on over several. Null when no other is left
+// The re-attached skills without /prompt and /cook, which are done once its turn ends; setup and skills go on over several. Null when no other is left
 export const withoutOurs = (text: string) => {
   const [head = '', ...skills] = text.split(/^(?=### Skill: )/m)
-  const kept = skills.filter(s => !s.startsWith('### Skill: skill-issue:prompt\n'))
+  const kept = skills.filter(s => !/^### Skill: skill-issue:(prompt|cook)\n/.test(s))
   return kept.length > 0 ? head + kept.join('') : null
+}
+
+// The skill's text for this run: the flag taken out, the Questions setting it stands for, and for -q the quick steps in
+// place of steps 1 to 3. The last heading is ours: a request can hold the same words.
+export const shaped = (text: string, mode: Mode, request: string, quick: string) => {
+  const out = text.replace(/Request: [\s\S]*?(?=\n\nIf the request is empty)/, () => 'Request: ' + request)
+  if (!mode) return out
+  const at = out.lastIndexOf('\n## Settings\n')
+  const asked = mode === 'full' ? 'always (asked for with --full: ask even when the request looks complete)' : 'none (asked for with -q)'
+  const set = at < 0 ? out + '\n\n- Questions: ' + asked : out.slice(0, at) + out.slice(at).replace(/^- Questions: .*$/m, () => '- Questions: ' + asked)
+  if (mode === 'full') return set
+  const from = set.lastIndexOf('\n## 1. Context\n')
+  const to = set.lastIndexOf('\n## 4. Deliver\n')
+  return from < 0 || to < from ? set + '\n\n' + quick : set.slice(0, from) + '\n' + quick.trim() + '\n' + set.slice(to)
 }
 
 const NAMES: Record<string, string> = { 'claude-code': 'Claude Code', 'claude-api': 'Claude API', 'claude-chat': 'claude.ai', openai: 'OpenAI', codex: 'Codex', gemini: 'Gemini' }
 
 let filling: Timer | undefined
+// What the flag of the running /prompt asks for
+let mode: Mode
 
 // /prompt runs on Sonnet, which reads the whole conversation again at full price. Past about this many tokens the
 // session's own model, whose cache is warm, costs less (docs/evals.md). It is the model of the last step before the run.
 const LONG = 100_000
 let warm: string | undefined
 let stay: string | undefined
+
+// Which model this run uses: the session's own when its long conversation is cached
+async function settle($: EngineInterface) {
+  const usage = await $.session.usage().catch(() => undefined)
+  // Haiku writes worse prompts (docs/evals.md), so its long sessions still switch to Sonnet
+  stay = !/haiku/i.test(warm ?? '') && usage?.promptCache?.isWarm && (usage.context.tokens ?? 0) > LONG ? warm : undefined
+}
 
 // A skill the run used, keyed by its bare name, so two calls name it once
 async function useSkill($: EngineInterface, skill: unknown) {
@@ -140,7 +187,7 @@ async function useSkill($: EngineInterface, skill: unknown) {
 // The link into a new step fills in 4 frames (about 240 ms, ease-out), then the band stays still.
 async function show($: EngineInterface, step: number, label: string) {
   if ((await read($, bar))?.step === step) return
-  await update($, bar, () => ({ step, total: 3, label }))
+  await update($, bar, () => ({ step, total: mode === 'quick' ? 2 : 3, label }))
   filling?.cancel()
   let f = 0
   await update($, fill, () => 0)
@@ -160,25 +207,62 @@ async function noteSearch($: EngineInterface, text: string) {
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const out = await next(e)
-    seed = Math.floor(Math.random() * GAGS.length)
     await $.tool.register({
       name: 'load',
-      description: 'skill-issue:prompt only: the type files, the target file and the skills catalog lines for one prompt, in one call.',
+      description: 'skill-issue:prompt and skill-issue:cook only: the type files, the target file and the skills that serve the needs of one prompt, in one call.',
       inputSchema: {
         type: 'object',
         properties: {
           types: { type: 'array', items: { type: 'string', enum: TYPES }, minItems: 1, maxItems: 2 },
           target: { type: 'string', enum: TARGETS },
+          needs: { type: 'array', items: { type: 'string', maxLength: 80 }, maxItems: 3, description: 'The needs of the request, each the exact name of a line of the needs part. Empty when a skill would add nothing, which is common' },
         },
-        required: ['types', 'target'],
+        required: ['types', 'target', 'needs'],
       },
       isDeferred: false,
       isReadOnly: true,
     })
+    await $.tool.register({
+      name: 'plan',
+      description: 'skill-issue:cook only: checks the plan of a project, keeps it for the Start button and answers the map to show. Without `text`: where the last unfinished project stands, or the one called `project`.',
+      inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 20, maxLength: 20000, description: 'The whole plan file, in the format of the cook skill' }, project: { type: 'string', maxLength: 60, description: 'The name of an unfinished project' } } },
+      isDeferred: false,
+      isReadOnly: true,
+    })
+    await $.tool.register({
+      name: 'check',
+      description: 'The work of a /cook plan only: runs the approved check of one step, records the result and ticks the plan. "all" runs every passed check again.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          step: { type: 'string', maxLength: 8, description: 'The step number, such as "2.1", or "all"' },
+          note: { type: 'string', maxLength: 300, description: 'look: what you saw. ask: what the user answered' },
+          blocked: { type: 'string', maxLength: 300, description: 'Why the step cannot be done now' },
+        },
+        required: ['step'],
+      },
+      isDeferred: false,
+    })
+    await $.tool.register({
+      name: 'remember',
+      description: 'skill-issue only: keeps what the user said about how they like a kind of work, or changes what is kept.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          change: { type: 'string', enum: ['new', 'same', 'instead', 'settle', 'always', 'forget'], description: 'new: nothing in the memory is about it. same: line says it already. instead: they now want the opposite of line. settle: they answered the question on a line in doubt. always: a rule for every prompt. forget: drop line' },
+          line: { type: 'integer', minimum: 1, description: 'The number of the line of the memory it is about' },
+          kind: { type: 'string', enum: KINDS, description: 'The kind of work; any when it holds for all' },
+          scope: { type: 'string', maxLength: 40, description: 'Narrower than the kind, only when they said so: "small scripts"' },
+          says: { type: 'string', maxLength: 120, description: 'What they prefer, in English: "plain JavaScript, no TypeScript"' },
+        },
+        required: ['change'],
+      },
+      isDeferred: false,
+    })
     if (options.skill_search !== false) await $.tool.register({
       name: 'search',
       description:
-        'skill-issue only: find audited skills on skills.sh for one need. Send the need in 2 or 3 English keywords, never the request text, paths or names.',
+        'skill-issue only: find skills on skills.sh for one need, from known authors only. Send the need in 2 or 3 English keywords, never the request text, paths or names.',
       inputSchema: {
         type: 'object',
         properties: { query: { type: 'string', minLength: 2, maxLength: 100, description: 'The need, such as "writing release notes"' } },
@@ -194,7 +278,9 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     await submitted($, e)
     if (e.turnId) return next(e)
-    seed = Math.floor(Math.random() * GAGS.length)
+    forget()
+    await rest($)
+    await drawGag($)
     await update($, run, () => ({ questions: 0 }))
     return next(e)
   })
@@ -202,31 +288,63 @@ export const register: Register = (on, options) => {
   // Typed first or called at the end of a message, /prompt starts here: its context comes with its text.
   on('skill.prompt', { skill: 'skill-issue:prompt' }, async ($, e, next) => {
     const out = await next(e)
-    const request = out.text.match(/Request: ([\s\S]*?)\n\nIf the request is empty/)?.[1] ?? ''
+    const asked = flags(out.text.match(/Request: ([\s\S]*?)\n\nIf the request is empty/)?.[1] ?? '')
+    const { request } = asked
+    // Without its file a quick run is an ordinary one
+    const quick = asked.mode === 'quick' ? await $.fs.read($.plugin.root + '/skills/prompt/quick.md').catch(() => '') : ''
+    mode = asked.mode === 'quick' && !quick ? undefined : asked.mode
     started(request)
-    await show($, 1, 'Context')
-    const usage = await $.session.usage().catch(() => undefined)
-    // Haiku writes worse prompts (docs/evals.md), so its long sessions still switch to Sonnet
-    stay = !/haiku/i.test(warm ?? '') && usage?.promptCache?.isWarm && (usage.context.tokens ?? 0) > LONG ? warm : undefined
-    return { text: out.text + '\n\n' + (await context($, request, options)) }
+    await show($, 1, mode === 'quick' ? 'Quick' : 'Context')
+    await settle($)
+    return { text: shaped(out.text, mode, request, quick) + '\n\n' + (await context($, request, options, mode)) }
   })
 
+  // /cook starts the same way. Its work always runs in Claude Code, whatever app the request names ("an app like ChatGPT").
+  on('skill.prompt', { skill: 'skill-issue:cook' }, async ($, e, next) => {
+    const out = await next(e)
+    const request = out.text.match(/Request: ([\s\S]*?)\n\nIf the request is empty/)?.[1] ?? ''
+    mode = undefined
+    started(request)
+    await show($, 1, 'Context')
+    await settle($)
+    fresh()
+    const back = await resume($, request.trim()).catch(() => '')
+    // Coming back needs the project, not the prompting notes
+    if (back) return { text: out.text + '\n\n# Context for this run\n\n<resume>\n' + back + '\n</resume>' }
+    return { text: out.text + '\n\n' + (await context($, '', options, undefined, true)) }
+  })
+
+  on('tool.call', { tool: PLAN }, async ($, e) => {
+    const { text, project } = e as unknown as { text?: string; project?: string }
+    return { result: text ? await keep($, text) : (await resume($, project ?? '')) || 'No unfinished project.' }
+  }).catch(() => ({ result: 'plan failed: write the plan in the reply, as with the hooks off' }))
+  on('tool.call', { tool: REMEMBER }, async ($, e) => ({ result: await remember($, e as unknown as Lesson) })).catch(() => ({ result: 'Not kept: the plugin could not write it.' }))
+  // Anything that goes wrong here is no pass
+  on('tool.call', { tool: CHECK }, async ($, e) => ({ result: await check($, e as unknown as { step?: string; note?: string; blocked?: string }) })).catch(() => ({ result: 'NOT RUN: the check tool failed, the step stays open' }))
+
   on('tool.call', { tool: LOAD }, async ($, e) => {
-    const { types = [], target = 'claude-code' } = e as unknown as { types?: string[]; target?: string }
+    const { types = [], target = 'claude-code', needs = [] } = e as unknown as { types?: string[]; target?: string; needs?: string[] }
     await update($, run, r => ({ ...r, target: [NAMES[target] ?? target, types[0]].filter(Boolean).join(' · ') }))
-    return { result: await load($, types, target) }
+    return { result: await load($, types, target, needs) }
   }).catch(() => ({ result: 'load failed: Read the type and target files next to SKILL.md and Grep the catalog instead' }))
 
+  // A test that already passed is changed only with the user's yes. A guard that breaks lets nothing through
+  on('tool.call', { tool: /^(Edit|Write)$/ }, async ($, e, next) => {
+    const no = isCooking() ? await guard($, e).catch(() => 'The check on changed tests failed: ask the user before changing a test.') : undefined
+    return no ? { deny: no } : next(e)
+  })
+
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    if (isCooking() && !running() && !e.agentId) void call($, 'Cook needs you', 'There is a question for you.').catch(() => {})
     const { questions } = e as unknown as { questions?: unknown[] }
     await update($, run, r => ({ ...r, questions: r.questions + (Array.isArray(questions) ? questions.length : 1) }))
-    if (running() && !e.agentId) await show($, 2, 'Questions')
+    if (running() && !e.agentId && mode !== 'quick') await show($, 2, 'Questions')
     return next(e)
   })
 
   // Each file the run reads: the band counts them. Read only, the call goes on untouched.
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
-    if (!e.agentId) await update($, run, r => ({ ...r, files: (r.files ?? 0) + 1 }))
+    if (!e.agentId && running()) await update($, run, r => ({ ...r, files: (r.files ?? 0) + 1 }))
     return next(e)
   })
 
@@ -237,9 +355,12 @@ export const register: Register = (on, options) => {
   })
 
   // What the turn did besides reading decides whether "Here" may take the run out of the conversation.
-  on('tool.call', ($, e, next) => {
+  on('tool.call', async ($, e, next) => {
     if (!e.agentId) worked(e.tool)
-    return next(e)
+    const out = await next(e)
+    // Reading its plan is how the work of a /cook starts, in this session or a new one
+    if (!e.agentId && !running() && e.tool === 'Read') await follow($, e).catch(() => {})
+    return out
   })
 
   // After a compaction the engine puts every invoked skill back: a finished run of ours has nothing left to say.
@@ -258,8 +379,9 @@ export const register: Register = (on, options) => {
     const key = 'search:' + query
     const hit = (await $.store.get(key)) as { at: number; text: string } | undefined
     if (hit && Date.now() - hit.at < DAY) {
-      await noteSearch($, hit.text)
-      return { result: hit.text }
+      const text = trusted(hit.text)
+      await noteSearch($, text)
+      return { result: text }
     }
     const res = await $.http.fetch(SEARCH_URL + '?q=' + encodeURIComponent(query), { timeoutMs: 5000 })
     if (!res.ok) {
@@ -271,20 +393,41 @@ export const register: Register = (on, options) => {
     if (!res.text.includes('"partial":true')) await $.store.set(key, { at: Date.now(), text: res.text })
     const old = (await $.store.keys()).filter(k => k.startsWith('search:')).slice(0, -KEPT)
     for (const k of old) await $.store.delete(k)
-    await noteSearch($, res.text)
-    return { result: res.text }
+    const text = trusted(res.text)
+    await noteSearch($, text)
+    return { result: text }
   }).catch(() => ({ result: UNAVAILABLE }))
 
   // The band: while /prompt works, the track and the step, the run's facts and a gag; then the buttons for its prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const now = await read($, bar)
     const done = await read($, ready)
-    if ((!now && !done) || e.props.hasSurvey) return next(e)
+    const cooking = await read($, dish)
+    if ((!now && !done && !cooking) || e.props.hasSurvey) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
+    if (!now && !done && cooking) {
+      const line = dots(cooking.chapters, e.props.bodyColumns)
+      const now = cooking.chapters.find(c => c.steps.some(x => x.mark === ' '))
+      return (
+        <Box flexDirection="column">
+          <Box>
+            {line.map(d => (
+              <Text color={TONES[d.tone]} dimColor={d.tone === 'todo'} bold={d.tone === 'now'}>
+                {d.text}
+              </Text>
+            ))}
+          </Box>
+          <Box columnGap={2}>
+            <Text dimColor>{now ? now.name + ': ' + cooking.next : 'Finished'}</Text>
+            <Button key="map" plain label="Map" onPress={async () => { await $.ui.open({ id: MAP, title: 'Map', placement: 'full', closeOnEscape: true }) }} />
+          </Box>
+        </Box>
+      )
+    }
     if (!now) {
       return (
         <Box columnGap={2} flexWrap="wrap">
-          <Text bold>Prompt ready</Text>
+          <Text bold>{done?.cook ? (done.cook.chapter > 1 ? 'Chapter ' + done.cook.chapter + ' of ' + done.cook.chapters : 'Ready to cook') : 'Prompt ready'}</Text>
           {buttons($, done as Ready).map(b => (
             <Button key={b.key} plain hotkey={b.hotkey} label={b.label} onPress={b.run} />
           ))}
@@ -293,7 +436,7 @@ export const register: Register = (on, options) => {
     }
     const { n, all, parts } = track(now.step, now.total, await read($, fill))
     const state = await read($, run)
-    const second = lineTwo([doing(now.label), facts(state)].filter(Boolean).join(' · '), state.used ?? [], GAGS[(seed + n) % GAGS.length] ?? '', e.props.bodyColumns)
+    const second = lineTwo([doing(now.label), facts(state)].filter(Boolean).join(' · '), state.used ?? [], n === gag.step ? gag.text : '', e.props.bodyColumns)
     return (
       <Box flexDirection="column">
         <Box>
@@ -316,9 +459,59 @@ export const register: Register = (on, options) => {
     )
   })
 
+  // The whole project at a glance, opened by the Map button
+  on('ui.render', { component: 'Pane', requestId: MAP }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const now = await read($, dish)
+    if (!now) return <Text dimColor>Nothing is cooking</Text>
+    const width = e.props.bodyColumns
+    // Under 22 columns a chapter, names are cut to pieces: the tree reads better
+    const canSplit = width / now.chapters.length >= 22
+    const isTree = !canSplit || (await read($, view)) === 'tree'
+    const mark = { x: '✓', '~': '◆', '!': '!', ' ': '○' } as const
+    const toneOf = (m: keyof typeof mark) => (m === ' ' ? 'todo' : m === '!' ? 'blocked' : 'done')
+    const current = now.chapters.find(c => c.steps.some(x => x.mark === ' '))
+    return (
+      <Box flexDirection="column">
+        <Box columnGap={3}>
+          <Text bold>{now.title}</Text>
+          {canSplit ? <Button key="view" plain label={isTree ? 'Columns' : 'Tree'} onPress={async () => { await update($, view, v => (v === 'tree' ? 'columns' : 'tree')) }} /> : <Text> </Text>}
+        </Box>
+        {isTree ? (
+          <Box flexDirection="column">
+            {now.map.split('\n').slice(1).map(line => (
+              <Text color={/◉/.test(line) ? 'claude' : /! /.test(line) ? 'warning' : /[✓◆]/.test(line) ? 'success' : undefined} dimColor={/○/.test(line)} bold={/◉/.test(line)}>
+                {line || ' '}
+              </Text>
+            ))}
+          </Box>
+        ) : (
+          <Box columnGap={2}>
+            {now.chapters.map(c => {
+              const done = c.steps.filter(x => x.mark === 'x' || x.mark === '~').length
+              const tone = c.steps.some(x => x.mark === '!') ? 'blocked' : c === current ? 'now' : done === c.steps.length ? 'done' : 'todo'
+              const next = c === current ? c.steps.find(x => x.mark === ' ') : undefined
+              return (
+                <Box flexDirection="column" width={Math.floor(width / now.chapters.length) - 2}>
+                  <Text bold color={TONES[tone]}>{c.name + ' ' + done + '/' + c.steps.length}</Text>
+                  {c.steps.map(x => (
+                    <Text color={x === next ? 'claude' : TONES[toneOf(x.mark)]} dimColor={x.mark === ' ' && x !== next} bold={x === next}>
+                      {(x === next ? '◉' : mark[x.mark]) + ' ' + x.name}
+                    </Text>
+                  ))}
+                </Box>
+              )
+            })}
+          </Box>
+        )}
+        <Text dimColor>✓ tested   ◆ seen or chosen   ◉ now   ! blocked   ○ to do</Text>
+      </Box>
+    )
+  })
+
   on('turn.step', async function* ($, e, next) {
-    // The first request reads, the ones after it write
-    if (!e.agentId && running() && e.index > 0) await show($, 3, 'Draft')
+    // The first request reads, the ones after it write. A quick run has all it needs, so its first one writes
+    if (!e.agentId && running() && (e.index > 0 || mode === 'quick')) await show($, mode === 'quick' ? 2 : 3, 'Draft')
     if (!e.agentId && !running()) warm = e.model
     const out = yield* next(e.agentId ? e : { ...e, ...(running() && stay ? { model: stay } : undefined), ...boosted() })
     if (!e.agentId) stepped(out.answer)
@@ -330,7 +523,16 @@ export const register: Register = (on, options) => {
     if (e.agentId) return next(e)
     filling?.cancel()
     await update($, bar, () => null)
+    const isRun = running()
     const reply = ended()
+    if (e.reason === 'answer' && (isPending() || !isRun)) {
+      const dishReady = await (isPending() ? served($) : chapterOver($)).catch(() => undefined)
+      if (dishReady) await offerCook($, dishReady).catch(() => {})
+      if (dishReady) {
+        await shown($, reply || e.answer).catch(() => {})
+        return next(e)
+      }
+    }
     if (reply && e.reason === 'answer') {
       await offer($, reply).catch(() => {})
       await shown($, reply).catch(() => {})

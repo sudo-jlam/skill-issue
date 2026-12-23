@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: unsaid-none
+description: "A small text change gets no unsaid need"
+tags: [unsaid]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt change the title of index.html to Hello"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: nothing-added
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it names no skill and adds no requirement on battery, accessibility, speed, security or data.
+      FAIL otherwise.

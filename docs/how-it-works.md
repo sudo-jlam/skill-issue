@@ -20,12 +20,55 @@ In a terminal, the digits 1 to 3 press Here, Copy and Improve while the box is e
 
 The `/prompt` skill runs on Sonnet at low effort.
 
+### Quick runs
+
+`/prompt -q` is for when you want the prompt now. The band shows two steps, no question comes, and the prompt is short. It guesses none of your rules: the prompt names what is open and has the AI that runs it ask you in one go before it edits. When nobody watches that run, the open points become listed assumptions instead. Limits on pushes, deletions and accounts stay. Improve, under the prompt, then loads what the quick run skipped and asks its deeper questions.
+
+`/prompt --full` does the opposite: it asks even when the request looks complete.
+
+## What you did not say
+
+You ask for what you will see. A desktop widget also has to spare the battery, a shop has to never charge twice, a site has to read well on a phone. For work that builds something, `/prompt` and `/cook` add the 2 or 3 needs that fit the kind of project, from [skills/prompt/unsaid.md](../skills/prompt/unsaid.md), and one line tells you which. Say no and they go.
+
+## /cook, for the big things
+
+1. **Say it in one sentence.** `/cook a small habit tracker, just for me`. It asks up to 4 questions, once.
+2. **Look at the map.** Five short lines (what you get, what it assumed, what it needs from you, what is left out, how big it is), then the whole work as a tree. Say what you want changed, or "show the plan" for the details.
+3. **Press Start, then Enter.** It works on a branch, one step at a time. The line above the input box has one dot per step, and Map opens the whole project, in columns or as a tree. A notification and a short sound tell you when it needs you.
+4. **Try it after each chapter**, then press Continue. "No stops" goes to the end.
+5. **Closed it? Type `/cook`.** It shows where you were and the next small step. `/cook <name>` opens another unfinished project.
+
+| Mark | Meaning |
+|---|---|
+| ✓ | Its check ran and passed. The plugin ran it, not Claude's word |
+| ◆ | Looked at, or chosen by you: nothing to run |
+| ◉ | Next |
+| ! | Blocked, with the reason in the reply |
+| ○ | To do |
+
+For a rule that must always hold, such as "the parts add up to the total", a step gets a property test: it tries hundreds of made-up cases and looks for one that breaks the rule. This is not a mathematical proof.
+
+A chapter where a hidden mistake would cost you (money, accounts, your data), one that no command tested, and the end of a project of 3 chapters or more get a review: a new Claude, which has not seen the work being done, tries to break it. It must show a command that fails; a remark alone counts for nothing. One review, one repair.
+
+The commands are the ones listed when you pressed Start. When the plan file changes afterwards, Continue shows you what is new and asks before it can run.
+
+What it does not do: a check can still be too weak and pass, so try the result. New cases can be added to a test that already passed; changing, removing or skipping what is in it needs your yes. That covers files whose name or folder says test or spec and the files that set up the tests, once they are committed in a git project. The rules "ask before you publish, pay or delete" are instructions to Claude, not a lock: keep real keys out of the project. An audit writes a report and changes nothing; the fixes are the next `/cook`.
+
+The plan is a plain file in `~/.claude/plans/`.
+
 ## The best skills, without looking for them
 
-skill-issue keeps a catalog of the most installed agent skills for each kind of job, built from the [skills.sh](https://skills.sh) leaderboard and its security audits, and refreshed every 30 days.
+Skills are packs of instructions that people publish for Claude. skill-issue keeps a reviewed catalog of about 60, sorted by need, and refreshes it every 30 days. How it chooses:
+
+1. It says in one sentence what you want to have at the end. The words can mislead: "test my idea" is a prototype, "it lags when I scroll" is an animation problem.
+2. It compares that sentence with a list of 39 needs, each with when it holds and when it does not, and takes up to 3, or none. None is common.
+3. It reads the skills of those needs only, each with the case it fits, and looks at your project (its frameworks, its own commands) to take one, or none.
+4. When no need covers a special job, it searches [skills.sh](https://skills.sh) with 2 or 3 English words. Only skills by authors on a short reviewed list come back: in December 2026 thousands of fake skills were published there, some with every security audit passed.
+
+This is a search by meaning, done by the model itself: with 39 needs, it can read the whole list. A vector index would pay off with hundreds of them. How well it chooses is measured in [evals.md](evals.md#choosing-a-skill).
 
 - When a skill you have fits the job, the prompt uses it the way its own instructions say it works best.
-- When a better one exists and you don't have it, you see what it adds, how many people installed it, links to its page and repository, and an Install button. Nothing is installed without your OK.
+- When a better one exists and you don't have it, you see what it adds, how many people installed it (which says it is popular, not that it is good), links to its page and repository, and an Install button. Nothing is installed without your OK.
 - `/skill-issue:skills` shows which skills you use, which overlap, which you never use, and which you're missing, then tidies up with your OK.
 
 ## Session tools, only when they fit
@@ -38,10 +81,14 @@ Some plugins act in every session through hooks rather than in one prompt: conte
 
 ## It learns as you go
 
-A small local file, `learned.md`, holds your level and the rules your corrections left (no prompt text, no paths).
+One local file, `memory.md`, holds your level and what you said about how you like to work, one line each. Read it, edit it, delete any line. A line you write yourself is changed only when you ask.
 
-- Say a correction in words meant to last ("always", "never", "from now on") and it becomes a rule. One line tells you, and you can say it's wrong.
-- A correction about one prompt changes only that prompt.
+- Said for good ("always", "never", "from now on"), it becomes a rule for every prompt.
+- Said about a kind of work ("shorter", "no TypeScript"), it is kept for that kind of work.
+- Do the opposite later, and the line is in doubt: the next prompt of that kind asks you once, and your answer stays.
+- It learns only from what you type. Silence teaches it nothing, and it refuses to keep a line that drops a test, a question or a confirmation.
+- One line tells you what was kept; say no and it is forgotten.
+- A correction about the content of one prompt changes only that prompt.
 - When you start out, each prompt comes with one tip; as your level goes up, prompts get shorter and the extras more advanced. Setup sets the level, and you can change it any time.
 
 ## The files behind it
@@ -49,11 +96,17 @@ A small local file, `learned.md`, holds your level and the rules your correction
 | Path | Role |
 |---|---|
 | [skills/prompt/SKILL.md](../skills/prompt/SKILL.md) | `/prompt`: context, questions, draft, delivery |
+| [skills/prompt/quick.md](../skills/prompt/quick.md) | The steps of `/prompt -q` |
+| [skills/cook/SKILL.md](../skills/cook/SKILL.md) | `/cook`: size, questions, plan, coming back |
+| [hooks/cook.ts](../hooks/cook.ts) | The plan file, the map, the checks and the resume |
 | [skills/prompt/targets/](../skills/prompt/targets/) | One file per target: Claude Code, Claude API, claude.ai, OpenAI, Codex, Gemini |
 | [skills/prompt/types/](../skills/prompt/types/) | One file per kind of prompt: task, debug, design, learn, writing, ops, loop, ship, pr, handoff, api |
 | [skills/prompt/notes/](../skills/prompt/notes/) | Prompting notes from each vendor's official guide |
-| [skills/prompt/catalog.md](../skills/prompt/catalog.md) | The skill catalog, one line per skill, tagged by type |
+| [skills/prompt/catalog.md](../skills/prompt/catalog.md) | The skill catalog, one line per skill, sorted by need |
 | [skills/prompt/learning.md](../skills/prompt/learning.md) | What it remembers, and the levels |
+| [skills/prompt/needs.md](../skills/prompt/needs.md) | The needs a skill can serve, and when each one holds |
+| [hooks/memory.ts](../hooks/memory.ts) | What it remembers and how a line changes |
+| [hooks/owners.ts](../hooks/owners.ts) | The authors whose skills a search may return |
 | [skills/setup/](../skills/setup/) | `/skill-issue:setup`: the interview and the profile |
 | [skills/skills/](../skills/skills/) | `/skill-issue:skills`: the skill check-up |
 | [skills/skills/session-tools.md](../skills/skills/session-tools.md) | When a session tool is offered, how it is installed, and what it costs |
@@ -63,4 +116,4 @@ A small local file, `learned.md`, holds your level and the rules your correction
 | [hooks/deliver.ts](../hooks/deliver.ts) | The buttons under the prompt and what each one does |
 | [scripts/launch.sh](../scripts/launch.sh) | Opens a terminal window for New session |
 
-Each run loads only the files for its target and type, and only the catalog lines of its type, to keep the token cost low. With hooks turned off (`disableAllHooks`), Claude reads the same files itself and you copy the prompt by hand. Copies of the notes and catalog in the plugin data folder override the shipped ones.
+Each run loads only the files for its target and type, and only the skills of the needs that hold, to keep the token cost low. With hooks turned off (`disableAllHooks`), Claude reads the same files itself and you copy the prompt by hand. Copies of the notes and catalog in the plugin data folder override the shipped ones.

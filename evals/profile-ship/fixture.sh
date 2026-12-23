@@ -16,10 +16,10 @@ Advanced developer on Debian. Writes in English.
 - teapot-cli (~/src/teapot-cli, for the client Brewhaus): GitHub account teapot-bot-77, checked with make verify-teapot.
 - Personal projects: GitHub account sam-kettle.
 EOF
-cat > learned.md <<'EOF'
-updated: 2026-12-20
+cat > memory.md <<'EOF'
+# What skill-issue remembers
 level: advanced (profile)
 
-## Avoid
+## Always
 - Never create a GitHub release: push the tag only.
 EOF

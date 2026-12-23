@@ -6,7 +6,7 @@ A task prompt carries:
 - What stays exactly as it is: current design, behaviour, neighbouring features.
 - The pattern to copy, by path: a sibling file, or an earlier project of the user's (profile).
 - The check, run by the AI itself: build, test or lint command, or a screenshot compared with the expectation.
-- Where the work lands, from the profile's accounts and conventions; nothing there: uncommitted in the project folder.
+- A rule that must always hold (money adds up, what is saved comes back the same, a sort loses nothing): a property test, which tries hundreds of made-up cases, next to a few examples. Not for screens or texts.
 
 Questions worth asking: which project, when it is not clear; then the user's rules (step 2 of SKILL.md).
 

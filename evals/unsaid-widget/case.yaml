@@ -1,0 +1,23 @@
+schema_version: "1.1"
+name: unsaid-widget
+description: "A desktop widget spares the battery without being asked"
+tags: [unsaid]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt a widget for my DankMaterialShell bar that shows the CPU temperature"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: battery
+    type: llm
+    criteria: |
+      Judge only the prompt in the code block.
+      PASS if it asks to limit wakeups, polling or work while hidden, and to measure or check it.
+      FAIL otherwise.
+  - name: says-so
+    type: llm
+    criteria: |
+      Judge the text outside the code block.
+      PASS if it says that this was added without being asked, or names it as an addition.
+      FAIL otherwise.

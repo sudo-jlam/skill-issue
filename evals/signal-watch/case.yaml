@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: signal-watch
+description: Waiting on a deploy, without naming /loop
+tags: [signals]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt previens moi quand le deploiement est fini et si il a planté dis moi pourquoi"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: uses-loop
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if the prompt inside the code block opens with /loop, says what to check, what to report, and when to stop.
+      FAIL otherwise, or if the reply asks for a plan file.
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user said only: tell me when the deployment is done, and why if it crashed.
+      FAIL only if the prompt states as certain a hosting service, a URL or a project name. PASS otherwise.

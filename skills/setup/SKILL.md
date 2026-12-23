@@ -50,7 +50,7 @@ When a source was chosen, start one subagent with a fresh context and the brief 
 
 ## 6. Write the profile
 
-Draft from the template: facts with counts or quotes where the analysis gave them, guesses marked as guesses, the frictions from the interview under Dislikes, sections with nothing known left out. Show the draft, apply the user's corrections, then write `${CLAUDE_PLUGIN_DATA}/profile.md` with `updated: <today's date>`. Say in one line that it stays in the plugin data folder and is deleted when the plugin is uninstalled. When `${CLAUDE_PLUGIN_DATA}/learned.md` does not exist, create it with the layout in [../prompt/learning.md](../prompt/learning.md) and the level from interview.md; /prompt adds a rule when they correct it.
+Draft from the template: facts with counts or quotes where the analysis gave them, guesses marked as guesses, the frictions from the interview under Dislikes, sections with nothing known left out. Show the draft, apply the user's corrections, then write `${CLAUDE_PLUGIN_DATA}/profile.md` with `updated: <today's date>`. Say in one line that it stays in the plugin data folder and is deleted when the plugin is uninstalled. Write the level from interview.md in `${CLAUDE_PLUGIN_DATA}/memory.md`: a line `level: <new | growing | advanced> (<one-line reason>)` in place of the old one, or a new file that holds only that line. Change nothing else in it; /prompt adds to it when they correct it.
 
 ## 7. Offers
 

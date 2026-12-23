@@ -9,7 +9,16 @@ Change them in Claude Code with `/plugin`, then skill-issue, then Configure.
 | Questions before writing | auto, always, never | auto | auto: none for a small, clear request, up to 4 short ones otherwise. Improve, at the end, asks a deeper round. |
 | Under the prompt | summary, one line per choice, none | summary | What skill-issue writes under the prompt. |
 | Refresh prompting notes | on, off | on | Re-read the vendors' prompting guides in the background every 14 days. Off: use the notes shipped with the plugin. |
-| Search skills.sh | on, off | on | Look up audited skills on skills.sh for the need, through the skill-issue server. Sends only the need in a few words ([privacy](privacy.md)). Off: the shipped catalog only. |
+| Search skills.sh | on, off | on | Look up skills by known authors on skills.sh when the catalog has none, through the skill-issue server. Sends only the need in a few words ([privacy](privacy.md)). Off: the shipped catalog only. |
+
+## For one run
+
+Put a flag first, right after `/prompt`. It wins over the Questions setting for that run only; anywhere else in the request it is ordinary text.
+
+| Flag | What it does |
+|---|---|
+| `-q`, `--quick` | No questions and a short prompt. It skips the vendor notes and the skill catalog. What only you know is left open, and the AI that runs the prompt asks you before it edits. |
+| `--full` | Always asks, even when the request looks complete. With both flags, this one wins. |
 
 ## Update
 

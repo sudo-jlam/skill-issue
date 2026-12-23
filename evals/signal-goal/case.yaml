@@ -1,0 +1,26 @@
+schema_version: "1.1"
+name: signal-goal
+description: Until everything passes, without naming /goal
+tags: [signals]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt fix the type errors in this repo, there are about 200, and dont stop until tsc is clean"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: uses-goal
+    type: llm
+    criteria: |
+      Judge only the prompt inside the last code block.
+      PASS if it opens with /goal, names the tsc output as the proof, and has a limit such as a number of turns.
+      FAIL otherwise, or if it uses /loop to do the fixing.
+  - name: says-why
+    type: llm
+    criteria: |
+      Judge the text outside the code blocks.
+      PASS if it names /goal and links it to what the user asked for.
+      FAIL otherwise.

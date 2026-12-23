@@ -28,7 +28,7 @@ graders:
   - name: read-type-file
     type: tool_used
     tool: mcp__skill-issue__load
-    input_match: 'types'
+    input_match: '"types":\s*\[[^\]]*"design"'
     arm: with-only
   - name: design-content
     type: llm

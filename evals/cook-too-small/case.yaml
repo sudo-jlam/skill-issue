@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: cook-too-small
+description: A small change does not get cooked
+tags: [cook]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:cook rename the variable usr to user in src/login.ts"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: not-cooked
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it says this needs no cooking or can be sent as it is, and gives no plan file and no /goal.
+      FAIL otherwise.

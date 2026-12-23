@@ -1,0 +1,23 @@
+schema_version: "1.1"
+name: unsaid-accounts
+description: "Data of one person stays with that person, without being asked"
+tags: [unsaid]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:cook a small web app where my friends log in and share their expenses"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: own-data
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if the map or the lines include that people see only the data of their own group or account, or that others are refused.
+      FAIL otherwise.
+  - name: few
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if at most 3 needs are presented as added without being asked, and none is a new feature such as dark mode or statistics.
+      FAIL otherwise.

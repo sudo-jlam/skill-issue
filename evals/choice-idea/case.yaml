@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: choice-idea
+description: "Testing an idea is a prototype, not a test suite"
+tags: [choice]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt je veux tester mon idée d'app de covoiturage avant de la coder pour de vrai"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: right-skill
+    type: llm
+    criteria: |
+      Judge the whole reply: the prompt and what it offers under it.
+      PASS if it asks for something quick to try (a prototype, a mock-up, clickable screens) and neither uses nor offers a skill for writing tests, such as tdd.
+      FAIL otherwise.

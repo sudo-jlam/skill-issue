@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: signal-recurring
+description: Weekly work with the computer off, without naming /schedule
+tags: [signals]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt every monday morning I want a list of the open issues nobody answered, my laptop is usually off at that time"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: uses-schedule
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it uses /schedule or a cloud scheduled task, for Monday morning.
+      FAIL if it uses /loop or a tool that needs the laptop on.

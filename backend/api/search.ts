@@ -10,7 +10,7 @@ const DAY = 'public, s-maxage=86400, stale-while-revalidate=86400'
 // One skill page did not answer: a short cache, so the full answer comes back soon
 const SHORT = 'public, s-maxage=300'
 
-type Skill = { id: string; name?: string; installs?: number }
+type Skill = { id: string; name?: string; installs?: number; isDuplicate?: boolean }
 
 // Over the quota every answer would be poor: the caller gets a 502, which nobody caches. One broken skill page loses that skill only.
 async function ask(path: string, init: RequestInit): Promise<Response> {
@@ -23,9 +23,10 @@ async function ask(path: string, init: RequestInit): Promise<Response> {
 async function describe(id: string, init: RequestInit): Promise<string | undefined> {
   const r = await ask(`/${id}`, init)
   if (!r.ok) return undefined
-  const { files } = (await r.json()) as { files?: { path: string; contents: string }[] | null }
+  const { files } = ((await r.json().catch(late)) ?? {}) as { files?: { path: string; contents: string }[] | null }
   const md = (files ?? []).find(f => f.path.endsWith('SKILL.md'))?.contents ?? ''
-  return md.match(/^description:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g, '').slice(0, 300)
+  const block = md.match(/^description:\s*[>|][+-]?\s*\n((?:[ \t]+.*\n?)+)/m)?.[1]?.replace(/\s+/g, ' ').trim()
+  return (block ?? md.match(/^description:\s*(.+)$/m)?.[1])?.replace(/^["']|["']$/g, '').slice(0, 300)
 }
 
 const json = (body: unknown, status: number, cache: string) =>
@@ -33,7 +34,7 @@ const json = (body: unknown, status: number, cache: string) =>
 
 // Past the deadline one page is lost, not the answer. A 429 still ends it all.
 const late = (e: unknown) => {
-  if ((e as Error)?.name !== 'TimeoutError' && (e as Error)?.name !== 'AbortError') throw e
+  if (!['TimeoutError', 'AbortError', 'SyntaxError'].includes((e as Error)?.name)) throw e
   return undefined
 }
 
@@ -59,7 +60,7 @@ export async function GET(request: Request): Promise<Response> {
       if (!found.ok) return json({ error: `skills.sh search answered ${found.status}` }, 502, 'no-store')
       const body = (await found.json()) as { data?: Skill[] | null }
       // GitHub skills only (owner/repo/skill), since those are the ones with a one-step install
-      const candidates = (body.data ?? []).filter(s => s.id.split('/').length === 3 && (s.installs ?? 0) >= MIN_INSTALLS)
+      const candidates = (body.data ?? []).filter(s => s.id.split('/').length === 3 && (s.installs ?? 0) >= MIN_INSTALLS && !s.isDuplicate)
       const passed = await Promise.all(
         candidates.map(async s => {
           const r = await ask(`/audit/${s.id}`, init).catch(late)

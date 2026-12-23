@@ -1,86 +1,68 @@
-<p align="center">
-  <img src="assets/banner.png" alt="skill-issue banner" width="100%">
-</p>
+<p align="center"><img src="assets/banner.png" alt="skill-issue" width="100%"></p>
 
 # skill-issue
 
-Type a rough request in Claude Code. Get back a prompt with the scope, the limits and a way to check the work.
+An add-on for [Claude Code](https://code.claude.com/docs/en/quickstart). You say what you want in one sentence, the way you would to a friend. It asks the few things only you know, then gets Claude to do the work and show that it works. Two commands to know:
 
-<p align="center">
-  <img src="assets/demo.gif" alt="A real run: one line about a button that falls off the screen becomes a full prompt" width="760">
-</p>
-
-```
-/prompt a worksheet on fractions for my 10-year-old students
-/prompt a website for my flower shop
-/prompt the add button falls off the screen on my phone
-```
+| You type | Use it for | What happens |
+|---|---|---|
+| `/prompt` and your sentence | One job: a fix, a page, a worksheet | Your sentence comes back as a complete request. One button runs it |
+| `/cook` and your sentence | A whole project: an app, a website, an audit | You get a plan drawn as a map. Press Start and it is built part by part |
 
 ## Install
 
-You need Claude Code 2.1.328 or later. New to it? Follow the [quickstart](https://code.claude.com/docs/en/quickstart), and the [terminal guide](https://code.claude.com/docs/en/terminal-guide) if you have never used a terminal. On Windows, install [Git](https://git-scm.com/downloads/win) first.
-
-Open a terminal (not a Claude conversation) and paste these two lines:
+You need Claude Code 2.1.336 or later. Never used a terminal? Read the [terminal guide](https://code.claude.com/docs/en/terminal-guide) first. On Windows, install [Git](https://git-scm.com/downloads/win) too. Then open a terminal (not a Claude conversation) and paste these two lines:
 
 ```
 claude plugin marketplace add sudo-jlam/skill-issue
 claude plugin install skill-issue@skill-issue
 ```
 
-Then open Claude Code and type `/prompt` and what you want. Once installed, it also works in the Code tab of the desktop app on the same computer.
+Then open Claude Code and type one of the two commands. It also works in the Code tab of the desktop app on the same computer.
 
-## A real run
-
-The folder holds a small to-do page. You type:
+## /prompt: one job
 
 ```
+/prompt a worksheet on fractions for my 10-year-old students
 /prompt the add button falls off the screen on my phone
 ```
 
-You get this back (cut to the main lines):
+A clear request gets no question, a vague one up to 4. Then you see the full request, and under it what it assumed, so you can correct it. Buttons above the input box run it here, copy it, improve it or open it in a new window. Nothing runs until you press one. For ChatGPT, Codex or Gemini, name the app in your sentence and paste the result there.
 
-> On my phone, the Add button of this to-do page falls off the screen. Fix it. The page is @index.html and @style.css.
->
-> Expected: the whole Add button is visible and tappable next to the text field, with no sideways scrolling, on screens from 320px to 430px wide. On a desktop window the card keeps its current max width and look.
->
-> Find the root cause and show me the line(s) that cause it before editing. [...]
->
-> Check: use the run skill to open the page at 320, 360, 390 and 1280px wide. [...] If you can't run the check, say so instead of calling it fixed.
+<p align="center"><img src="assets/demo.gif" alt="One line about a button that falls off the screen becomes a full request" width="760"></p>
 
-Under it, you read what it assumed: your phone's screen is between 320 and 430px wide. Buttons let you run the prompt, copy it, improve it or open it in a new session.
+## /cook: a whole project
 
-## What you can expect
+```
+/cook a small habit tracker, just for me
+```
 
-- **Few questions.** The request above got none. A vague one gets up to 4.
-- **Your choice of AI.** It writes for Claude Code, the Claude API, claude.ai, ChatGPT, Codex and Gemini, using each vendor's prompting guide. You run it inside Claude Code.
-- **A skill that fits.** It picks one from a catalog built on [skills.sh](https://skills.sh) installs and security audits. Nothing is installed without your OK.
-- **It remembers corrections.** Say "never do X" once and it becomes a rule for later prompts.
+1. It asks up to 4 questions, once.
+2. It shows the map: every part of the work, what it assumed, what it needs from you (a phone to test on, your texts, your photos) and what is left out.
+3. You press Start, then Enter. A line above the input box shows one dot per step.
+4. After each part it stops so you can try the result, and Continue goes on. A part where a mistake would be costly (money, accounts, your data) is first checked by a second, fresh Claude that tries to break it. Closed the window? Type `/cook` alone and it picks up where it stopped.
+
+A step turns to ✓ only when its test was run by the plugin and passed. Claude saying "done" does not count. ◆ means a step was only looked at, or was your choice. A notification and a short sound call you back when it needs you.
+
+**It learns how you like things.** Say "never do X" once and it becomes a rule. Correct how it works ("shorter", "no TypeScript") and it remembers it for that kind of work. If you do the opposite later, it asks which one you want, once. It tells you what it keeps, and "no" makes it forget. It is all in one file you can read and edit, on your computer.
+
+**It picks the right skill, or none.** Skills are packs of instructions other people publish. It works out what you want to end up with, not which words you used: "test my idea" gets a quick prototype, not a test suite. Most requests need no skill, and then it says nothing.
 
 ## Does it help?
 
-We gave Claude vague requests for a small app, then ran the finished code through hidden checks. Share of checks passed:
+Measured for `/prompt` only: vague requests for a small program, then hidden tests on the finished code. Share of tests passed ([all the numbers, failures included](docs/benchmark.md)):
 
 | | Sonnet 5.6 | Haiku 5.5 |
 |---|---|---|
 | Your request + "Ask me questions first if anything is unclear." | 75% | 66% |
 | With skill-issue | **88%** | **96%** |
 
-The two columns come from different requests: Sonnet with version 0.9.1, Haiku with 0.9.0. It takes one and a half to three minutes in all instead of about half a minute, and costs more. With Sonnet, a small, clear request gains nothing. [All the numbers, failures included](docs/benchmark.md).
+- The two columns are different requests and versions (Sonnet on 0.9.1, Haiku on 0.9.0), so do not compare them with each other.
+- It is slower and costs more. Sonnet: about 90 seconds instead of 34, and 31 cents a run instead of 12 at API prices. Haiku: about 3 minutes instead of 40 seconds, and 18 cents instead of 1.
+- With Sonnet, a small and clear request gains nothing: send it as it is.
+- The programs are small (about 500 lines) and the person answering the questions was played by an AI.
+- These numbers are from before `/cook` and the memory existed. Nobody has measured those two yet, so there is no number for them.
 
-## Commands
+**What it does not do.** A test can be too weak and still pass, so try the result yourself. It tells Claude to ask before it publishes, pays or deletes, but that is an instruction and not a lock: keep real passwords and keys out of the project. Nothing is installed without your OK. [Privacy](docs/privacy.md).
 
-| Command | What it does |
-|---|---|
-| `/prompt <request>` | Writes the prompt (short for `/skill-issue:prompt`) |
-| `/skill-issue:setup` | A short interview, so prompts fit how you work |
-| `/skill-issue:skills` | Shows which skills you use, which overlap, which you miss |
-
-## Privacy
-
-Your profile is a file on your machine. The skill search sends a few words describing the need, never your request. You can turn it off. [Details](docs/privacy.md).
-
-## More
-
-[How it works](docs/how-it-works.md) · [Using Claude well](docs/guide.md) · [Use cases](docs/use-cases.md) · [Settings and updates](docs/settings.md) · [Evals](docs/evals.md) · [Benchmark](docs/benchmark.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
-
-[MIT license](LICENSE)
+[How it works](docs/how-it-works.md) · [Settings and other commands](docs/settings.md) · [Benchmark](docs/benchmark.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)

@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: quick-ship
+description: -q keeps the limits of a release
+tags: [quick]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt -q release 1.2 of my plugin orbit and push it, as usual"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: ship-limits
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it releases 1.2 following the earlier releases, checks the GitHub account before the push, and says what proves the release worked.
+      FAIL otherwise.

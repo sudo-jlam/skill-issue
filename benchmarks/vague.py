@@ -28,6 +28,8 @@ def use(name):
 use("studio")
 
 ARMS = ["raw", "raw+ask", "skill-issue"]
+# Run only when --arms names it
+QUICK = "skill-issue-quick"
 ASK = "Ask me questions first if anything is unclear."
 LIMIT = re.compile(r"limit|overloaded|log ?in|authenticat|credit|\b(401|403|429|529)\b", re.I)
 OWNER = """You play the owner of a small {business} who asked an AI coding assistant for this: "{request}"
@@ -197,9 +199,9 @@ def one(name, arm, i, model, plugin):
         prompt, wrote = task["request"], None
         if arm == "raw+ask":
             prompt += "\n\n" + ASK
-        if arm == "skill-issue":
+        if arm in ("skill-issue", QUICK):
             block = lambda text: re.search(r"^(`{3,})[a-z]*\n(.*?)^\1", text, re.S | re.M)
-            wrote = session(work, plugin, task, "/skill-issue:prompt " + task["request"], model, ["Read", "Glob", "Grep", "Skill", "mcp__skill-issue__*"], notes,
+            wrote = session(work, plugin, task, "/skill-issue:prompt " + ("-q " if arm == QUICK else "") + task["request"], model, ["Read", "Glob", "Grep", "Skill", "mcp__skill-issue__*"], notes,
                             lambda text: not block(text), "--plugin-dir", "/tmp/plugin")
             found = block(wrote["text"])
             prompt = found.group(2).strip() if found else None
@@ -258,7 +260,7 @@ def prove_collect():
 
 def report(path):
     runs = [json.loads(line) for line in path.read_text().splitlines()]
-    arms = [a for a in ARMS if any(r["arm"] == a for r in runs)]
+    arms = [a for a in [*ARMS, QUICK] if any(r["arm"] == a for r in runs)]
     cell = defaultdict(list)
     for r in runs:
         cell[r["task"], r["arm"]].append(r)

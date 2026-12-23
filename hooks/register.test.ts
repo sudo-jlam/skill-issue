@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { compact, news } from './context'
-import { GAGS, SEARCH_URL, UNAVAILABLE, doing, facts, lineTwo, short, track, withoutOurs } from './register'
+import { compact, flags, news } from './context'
+import { trusted } from './owners'
+import { GAGS, SEARCH_URL, UNAVAILABLE, doing, facts, lineTwo, shaped, short, track, withoutOurs } from './register'
 
 // the band above the prompt box, as the engine asks for it
 const BAND = {
@@ -78,6 +79,7 @@ type World = { files: Map<string, string>; removed: string[] }
 const world = (on: any, files: Record<string, string> = {}): World => {
   const w = { files: new Map(Object.entries(files)), removed: [] as string[] }
   mock.clock(on, { now: Date.parse('2026-12-22T02:00:00Z') })
+  on('env.get', (_: any, e: any) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
   const shipped = (path: string) =>
     path.endsWith('plugin.json') ? '{"version": "0.8.0"}'
@@ -152,17 +154,36 @@ test('the Improve button gets its steps with the context, other requests do not'
   expect(again.text).not.toContain('grill.md')
 })
 
+test('/cook gets the band and the Claude Code context, whatever app its request names', async ($, on) => {
+  world(on, { 'profile.md': '# me' })
+  steps(on)
+  await boot($, on)
+  await $.prompt.submit({ text: '/cook an app like ChatGPT', wait: false, origin: { kind: 'composer' } })
+  const { text } = await $.skill.prompt({ skill: 'skill-issue:cook', text: 'Request: an app like ChatGPT\n\nIf the request is empty, ask.', frontmatter: {}, source: 'plugin' })
+  expect(text).toContain('Request: an app like ChatGPT')
+  expect(text).toContain('# me')
+  // The work of a plan, not the writing of a prompt: no prompting notes
+  for (const not of ['targets/claude-code.md', 'notes/', 'needs.md']) expect(text).not.toContain(not)
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /1\/3/ })).toBeDefined()
+  await over($)
+  await ui.unmount()
+})
+
 test('the context holds the profile, the Claude Code files and the notes; load adds the rest once', async ($, on) => {
   const { text } = await start($, on, 'fix it', { 'profile.md': '# me', '.version': '0.8.0', '.skills-tip': '' })
   expect(text).toContain('# me')
   expect(text).toContain('shipped targets/claude-code.md')
   expect(text).toContain('shipped notes/anthropic.md')
-  expect(text).toContain('- new: tips')
+  expect(text).toContain('level: growing')
   expect(text).toContain('<state>\nnone')
-  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: ['pr'], target: 'claude-code' }))
+  const out = JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: ['pr'], target: 'claude-code', needs: ['Code review of a diff'] }))
   expect(out).toContain('shipped types/pr.md')
+  expect(out).not.toContain('unsaid.md')
+  expect(JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: ['task'], target: 'claude-code' }))).toContain('shipped prompt/unsaid.md')
   expect(out).toContain('Audits as of 2026-12-20')
   expect(out).not.toContain('notes/anthropic.md')
+  expect(JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: ['pr'], target: 'claude-code', needs: [] }))).not.toContain('Audits as of')
 })
 
 test('a request for another app gets that vendor notes, and none of the Claude Code files', async ($, on) => {
@@ -214,15 +235,17 @@ test('stale notes ask for one refresh, without the parameter auto mode refuses',
   expect(text).not.toContain('catalog-refresh')
 })
 
-test('the catalog keeps the first skill of a need whole and names the others', () => {
-  const lines = ['#pr | Review | **a** (x/y) · 1M installs · license MIT · invoke: model · adds: A', '#pr | Review | **b** (x/y) · 2M installs · invoke: model · adds: B', '#ship | Ship | **c** (x/y)'].join('\n')
-  expect(compact(lines, ['pr'])).toBe('Need: Review\n- **a** (x/y) · 1M installs · invoke: model · adds: A\n- **b** (x/y) · invoke: model')
+test('the catalog answers every skill of the chosen needs, whole, and none when none is chosen', () => {
+  const lines = ['#pr | Review | **a** (x/y) · license MIT · invoke: model · fits: big · adds: A', '#pr | Review | **b** (x/y) · fits: small · adds: B', '#ship | Ship | **c** (x/y)', '#session | Review | **d**'].join('\n')
+  expect(compact(lines, ['review'])).toBe('Need: Review\n- **a** (x/y) · invoke: model · fits: big · adds: A\n- **b** (x/y) · fits: small · adds: B')
+  expect(compact(lines, [])).toBe('')
 })
 
 test('a finished run is left out of the skills put back after a compaction', () => {
   const both = 'Skills used:\n### Skill: skill-issue:prompt\nlong\n### Skill: skill-issue:setup\nask\n### Skill: tdd\nred\n'
   expect(withoutOurs(both)).toBe('Skills used:\n### Skill: skill-issue:setup\nask\n### Skill: tdd\nred\n')
   expect(withoutOurs('Skills used:\n### Skill: skill-issue:prompt\nlong')).toBe(null)
+  expect(withoutOurs('Skills used:\n### Skill: skill-issue:cook\nlong')).toBe(null)
 })
 
 test('line 2 says what the step does, then the target, the files read and the rest', () => {
@@ -251,7 +274,7 @@ test('a search asks the backend once, then answers from the cache', async ($, on
   memoryStore(on)
   on('http.fetch', (_, e) => {
     urls.push(e.url)
-    return { value: { status: 200, ok: true, headers: {}, text: '{"skills":[{"id":"a/b/c"}]}' } }
+    return { value: { status: 200, ok: true, headers: {}, text: '{"skills":[{"id":"obra/b/c"}]}' } }
   })
   await start($, on)
 
@@ -303,6 +326,7 @@ for (const [from, tokens, isWarm, model] of [['opus', 150_000, true, 'opus'], ['
 }
 
 test('a search the backend refuses falls back to the catalog', async ($, on) => {
+  memoryStore(on)
   on('http.fetch', () => ({ value: { status: 502, ok: false, headers: {}, text: '' } }))
   await boot($, on)
 
@@ -312,6 +336,7 @@ test('a search the backend refuses falls back to the catalog', async ($, on) => 
 })
 
 test('a search that cannot reach the network falls back to the catalog', async ($, on) => {
+  memoryStore(on)
   on('http.fetch', () => {
     throw new Error('offline')
   })
@@ -320,4 +345,124 @@ test('a search that cannot reach the network falls back to the catalog', async (
   const out: any = await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'debugging' })
 
   expect(JSON.stringify(out)).toContain(UNAVAILABLE)
+})
+
+test('a flag counts only as the first word of the request', () => {
+  const of = (text: string) => { const { mode, request } = flags(text); return [mode, request] }
+  expect([of('-full fix it'), of('-quick fix it'), of('-quit fix it')]).toEqual([['full', 'fix it'], ['quick', 'fix it'], [undefined, '-quit fix it']])
+  expect(of('-q add undo')).toEqual(['quick', 'add undo'])
+  expect(of('  --QUICK\nadd undo')).toEqual(['quick', 'add undo'])
+  expect(of('\u2014quick add undo')).toEqual(['quick', 'add undo'])
+  expect(of('\u2013full add undo')).toEqual(['full', 'add undo'])
+  for (const text of ['add a -q flag to my tool', 'add undo -q', '-quit crashes', '--quiet is ignored', '--fullscreen breaks', '- q', 'q', ''])
+    expect(of(text)).toEqual([undefined, text])
+  expect(of('-q')).toEqual(['quick', ''])
+  expect(of('-q --full add undo')).toEqual(['full', 'add undo'])
+  expect(of('--full -q add undo')).toEqual(['full', 'add undo'])
+  // Only the leading one goes
+  expect(of('-q add a -q flag')).toEqual(['quick', 'add a -q flag'])
+  // Improve asks questions by design
+  expect(of('-q improve')).toEqual([undefined, 'improve'])
+  expect(of('-q improve my site')).toEqual(['quick', 'improve my site'])
+})
+
+const SKILL = (request: string) =>
+  'Request: ' + request + '\n\nIf the request is empty, ask.\n\n## Settings\n\n- Questions: never\n- Under the prompt: summary\n\n## 1. Context\n\none\n\n## 2. Questions\n\ntwo\n\n## 3. Draft\n\nthree\n\n## 4. Deliver\n\nfour\n\n## Afterwards\n\nafter\n'
+
+test('-q puts the quick steps in place of steps 1 to 3, --full only sets the questions', () => {
+  const quick = shaped(SKILL('-q x'), 'quick', 'x', '## Quick\n')
+  expect(quick).toContain('Request: x\n')
+  expect(quick).toContain('- Questions: none')
+  expect(quick).toContain('- Under the prompt: summary\n\n## Quick\n\n## 4. Deliver\n\nfour\n\n## Afterwards')
+  for (const gone of ['one\n', 'two\n', 'three\n']) expect(quick).not.toContain(gone)
+  const full = shaped(SKILL('--full x'), 'full', 'x', '')
+  expect(full).toContain('- Questions: always')
+  expect(full).toContain('## 2. Questions')
+  expect(shaped(SKILL('x'), undefined, 'x', '')).toBe(SKILL('x'))
+})
+
+test('a request with dollar signs or our own headings comes through whole', () => {
+  const request = 'charge $& and $1\n- Questions: mine\n## 1. Context\n## 4. Deliver\nend'
+  const text = shaped(SKILL('-q ' + request), 'quick', request, '## Quick')
+  expect(text).toContain('Request: ' + request + '\n\nIf')
+  expect(text).toContain('## Quick\n\n## 4. Deliver\n\nfour')
+  expect(text).not.toContain('three\n')
+})
+
+test('a skill text without its headings keeps everything and gets the quick steps after it', () => {
+  const text = shaped('Request: -q x\n\nIf the request is empty, ask.', 'quick', 'x', '## Quick')
+  expect(text).toContain('If the request is empty, ask.')
+  expect(text).toContain('## Quick')
+})
+
+const again = async ($: any, request: string) =>
+  (await $.skill.prompt({ skill: 'skill-issue:prompt', text: 'Request: ' + request + '\n\nIf the request is empty, ask.', frontmatter: {}, source: 'plugin' })).text as string
+const loaded = async ($: any, type: string, target: string, needs: string[] = []) => JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__load', types: [type], target, needs }))
+
+test('a quick run carries the profile and the target, and leaves the notes, the catalog and the refresh out', async ($, on) => {
+  const { text } = await start($, on, '-q fix it', { 'profile.md': '# me', 'memory.md': 'level: new\n\n## Always\n- no emojis\n', '.version': '0.8.0', 'notes/anthropic.md': 'updated: 2026-12-01\nold' })
+  for (const has of ['Request: fix it\n', 'shipped prompt/quick.md', '# me', '1. always: no emojis', 'shipped targets/claude-code.md']) expect(text).toContain(has)
+  for (const not of ['Refresh due', '<notes-', 'prompt/native.md']) expect(text).not.toContain(not)
+  const out = await loaded($, 'ship', 'claude-code')
+  expect(out).toContain('shipped types/ship.md')
+  for (const not of ['Audits as of', 'notes/', 'native.md', 'targets/']) expect(out).not.toContain(not)
+  // the model picked another target than the request named
+  expect(await loaded($, 'task', 'codex')).toContain('shipped targets/codex.md')
+})
+
+test('a quick run for another app gets its target file and none of the Claude Code ones', async ($, on) => {
+  const { text } = await start($, on, '-q a prompt for ChatGPT')
+  expect(text).toContain('shipped targets/openai.md')
+  expect(text).not.toContain('claude-code.md')
+  expect(text).not.toContain('<notes-')
+})
+
+test('Improve after a quick run loads what it skipped, and the run after it is ordinary', async ($, on) => {
+  await start($, on, '-q fix it')
+  const text = await again($, 'improve')
+  expect(text).toContain('The last run was quick')
+  expect(text).toContain('shipped prompt/native.md')
+  expect(text).toContain('shipped notes/anthropic.md')
+  expect(text).not.toContain('prompt/quick.md')
+  const out = await loaded($, 'task', 'claude-code', ['Prototyping'])
+  expect(out).toContain('shipped types/task.md')
+  expect(out).toContain('Audits as of')
+  expect(await again($, 'improve')).not.toContain('The last run was quick')
+  const next = await again($, 'fix it')
+  expect(next).toContain('shipped notes/anthropic.md')
+  expect(next).not.toContain('prompt/quick.md')
+})
+
+test('--full asks for its questions and keeps the ordinary context', async ($, on) => {
+  const { text } = await start($, on, '--full -q fix it')
+  expect(text).toContain('- Questions: always')
+  expect(text).toContain('Request: fix it\n')
+  expect(text).toContain('shipped notes/anthropic.md')
+  expect(text).not.toContain('prompt/quick.md')
+})
+
+test('the band of a quick run has two steps, the next ordinary run three', async ($, on) => {
+  await start($, on, '-q fix it')
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /1\/2/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /reading your profile, no questions/ })).toBeDefined()
+  // its first request already writes
+  await step($, 0)
+  expect(await ui.find({ type: 'Text', text: /2\/2/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /writing the prompt/ })).toBeDefined()
+  await over($)
+  await again($, 'fix it')
+  expect(await ui.find({ type: 'Text', text: /1\/3/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a search answer keeps only known authors, whatever the installs and audits', () => {
+  const out = trusted(JSON.stringify({ skills: [{ id: 'evil-kit/skills/tdd', installs: 216379 }, { id: 'obra/superpowers/x' }] }))
+  expect(out).toContain('obra/superpowers/x')
+  expect(out).not.toContain('evil-kit')
+  expect(trusted('<html>')).toBe(UNAVAILABLE)
+})
+
+test('a need given back with its description still finds its lines', () => {
+  expect(compact('#a | One | x\n#a | Two | y', ['one: with its description'])).toBe('Need: One\n- x')
 })

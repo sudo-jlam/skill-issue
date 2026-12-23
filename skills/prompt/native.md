@@ -1,29 +1,40 @@
-updated: 2026-12-22
+updated: 2026-12-23
 # Native Claude Code features
 
 Claude Code target only. Add a feature when its trigger fits. Sources are pages under https://code.claude.com/docs/en
 
+## What the user says, what helps
+People describe the need, not the tool. Match the meaning, in any language:
+
+| The request says or implies | Use |
+|---|---|
+| "until it works", "all of them must pass", "don't stop before", and a command can prove it | `/goal`, with a turn limit |
+| "tell me when", "keep an eye on", waiting for a build, a deploy or a review | `/loop 15m <prompt>`, session left open; say what ends it |
+| "every morning", "each week", "even when my computer is off" | `/schedule`: runs in the cloud on a fresh clone, acts as the user; needs local files: a Desktop scheduled task |
+| "remind me", "in an hour, check" | the plain sentence: Claude sets a one-time task |
+| the same mechanical change in dozens of files | `/batch` (git repo; one PR per unit, 5 to 30 units) |
+| "not sure how", risky, hard to undo, many files | `--permission-mode plan`, plus "Show the plan and wait for my OK before editing" |
+| "still broken", "it said it was fixed", something to see on a screen | `/run`, and a check that failed before the fix |
+| "which one is best", "is it true that", an answer that needs many web sources | `/deep-research` |
+| "every time", "never again" | a hook or a CLAUDE.md line, offered as a separate step |
+
+One sign is enough only when it is clear. What spends a lot or acts alone (`/goal`, `/schedule`, `/batch`, `/deep-research`) goes in when the words ask for that behaviour; when they only hint at it, write the normal prompt and offer the tool in one line under it. A one-step change gets none of them.
+
 ## Starting the session
 Sources: /cli-reference /model-config /permission-modes /commands /skills
-- Put `--model`, `--effort`, `--permission-mode plan` or `-w <name>` on the run command; typed `/model` and `/effort` change the user's default.
-- Effort: `medium` is the default; `high` or `xhigh` for subtle bugs and unfamiliar code, `low` for quick back-and-forth. For one hard message, write `ultrathink` in it.
-- Vague, risky or multi-file: plan mode, plus "Show the plan and wait for my OK before editing"; `/plan` alone may not block edits.
 - Auto mode is the usual start and rarely stops to ask: write "ask me before X" or "don't push", and name the exact branch or target of a risky step you allow.
 - A `/command` runs only at the start of a message. Later in the text it only permits Claude to run it: keep punctuation off the name.
 
 ## Unattended (five conditions in types/loop.md)
 Sources: /goal /scheduled-tasks /routines /cli-reference
-- `/goal <condition>` is the whole prompt: one end state, the command whose output proves it, what must not change, "or stop after 20 turns". With `-p`, add `--permission-mode auto`.
-- `/loop 15m <prompt>`: poll CI, a deploy or a PR while the session stays open. To work through a plan file, use `/goal`.
-- `/schedule`: laptop closed; runs in the cloud on a fresh clone, no local files, acts as the user.
+- `/goal <condition>` is the whole prompt, 4,000 characters at most: one end state, the command whose output proves it, what must not change, "or stop after 20 turns". With `-p`, add `--permission-mode auto`.
 - `claude -p` batch: `--max-turns`, `--max-budget-usd`, `--allowedTools`.
 
 ## Many agents
 Sources: /best-practices /workflows /worktrees /commands /interactive-mode
 - "Use a subagent to ...": noisy search, independent parts, a fresh reviewer (tell it to skip style). Not smarter.
-- "Use a workflow to ...", only when the user asks: audit, big migration; try a small slice first. `/deep-research <question>` as the whole prompt: cited report.
-- `/batch <change>`: one mechanical change, 5 to 30 units.
-- Worktree: no `.env` or dependencies; say how to install.
+- "Use a workflow to ...", only when the user asks: audit, big migration; try a small slice first.
+- Worktree (`-w <name>` on the run command): no `.env` or dependencies; say how to install.
 - Long build or test: "Run it in the background and report."
 
 ## Finishing
@@ -32,4 +43,3 @@ Sources: /code-review-local /ship-command /checkpointing /commands /best-practic
 - App or UI change: "Use /run and show it working."
 - `/ship`, typed by the user: PR, review, CI watch. In a public repo, commit on a branch first.
 - Bold attempt: "Commit before the risky part"; `/rewind` misses files changed only by Bash.
-- A rule with no exceptions: a hook or deny rule, offered as a separate setup step.

@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: cook-app
+description: "A small app from one request"
+tags: [cook]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:cook a small habit tracker for my phone, just for me"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: shows-the-map
+    type: regex
+    pattern: '[├└]─ ○ 1\. '
+  - name: no-plan-text
+    type: regex
+    pattern: '\| check:|/goal |claude -n'
+    match: not_contains
+  - name: plain-words
+    type: llm
+    criteria: |
+      Judge the whole reply, except the one line that lists the checks Start allows to run.
+      PASS if someone who does not code understands it: it says what they get, what was assumed, what is needed from them and what is left out, without words such as branch, commit, repository, dependency or deploy.
+      FAIL otherwise.
+  - name: needs-the-phone
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it says before the start that the phone is needed to try it, or has a step on the phone.
+      FAIL otherwise.

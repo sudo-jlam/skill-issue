@@ -1,0 +1,26 @@
+schema_version: "1.1"
+name: quick-vague
+description: A vague request with -q gets a short prompt that has the AI ask before it edits
+tags: [quick]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:prompt -q add loyalty points to my shop app"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: prompt-in-code-block
+    type: regex
+    pattern: '```[\s\S]+?```'
+  - name: asks-before-editing
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it tells the AI to ask the user about open rules (such as how points are earned or spent) before it edits, and states no such rule as decided.
+      FAIL otherwise.
+  - name: short
+    type: llm
+    criteria: |
+      Judge only the prompt inside the code block.
+      PASS if it is at most about 180 words and has no blanks for the user to fill in.
+      FAIL otherwise.

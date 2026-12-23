@@ -1,0 +1,190 @@
+import type { EngineInterface } from 'claude-code'
+
+import { dataDir, textOf } from './lib'
+
+// What the plugin remembers about how this person works: one Markdown file they can read, edit and delete, one lesson
+// a line. Lessons come only from what they say. Nothing is scored, and silence teaches nothing.
+//
+// A line belongs to a kind of work. Corrected the other way once, it is in doubt and the next prompt of that kind asks;
+// the answer settles it. A line without a date is the person's own: only they change it.
+export const KINDS = ['any', 'task', 'app', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
+export type Line = { kind: string; scope: string; says: string; seen: string; or: string }
+export type Memory = { level: string; always: string[]; lines: Line[]; top: string; rest: string }
+
+const HEAD = ['# What skill-issue remembers', 'Edit or delete any line. A line with no date is yours: the plugin changes it only when you ask.']
+const DATED = / · \d{4}-\d\d-\d\d$/
+
+const FILE = '/memory.md'
+const DAY = 86_400_000
+const MAX_ALWAYS = 20
+const MAX_LINES = 30
+const SHOWN = 25
+// A kind of work nobody did for a year says nothing about today
+const YEAR = 365
+
+export const parse = (text: string): Memory => {
+  const memory: Memory = { level: '', always: [], lines: [], top: '', rest: '' }
+  let section = ''
+  const [top, rest]: [string[], string[]] = [[], []]
+  // Every line of our two sections is a lesson, dash or not; an indented one goes on with the line above it
+  const items: { section: string; text: string }[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const head = line.match(/^## +(.+?)\s*$/)?.[1]
+    if (head) section = head.toLowerCase()
+    const isOurs = section === 'always' || section === 'by kind of work'
+    if (section === '') {
+      const level = line.match(/^level:\s*(new|growing|advanced)\b.*$/)?.[0]
+      if (level) memory.level ||= level
+      else if (line.trim() && !HEAD.includes(line) && !/^updated:/.test(line)) top.push(line)
+    } else if (!isOurs) rest.push(line)
+    if (!isOurs || head || !line.trim()) continue
+    const last = items.at(-1)
+    if (/^\s/.test(line) && last?.section === section) last.text += ' ' + line.trim().replace(/^[-*] +/, '')
+    else items.push({ section, text: line.trim().replace(/^([-*]|\d+[.)]) +/, '') })
+  }
+  for (const { section: of, text: item } of items) {
+    if (of === 'always') {
+      memory.always.push(item)
+      continue
+    }
+    const m = item.match(/^([a-z]+)(?: \(([^)]*)\))?: (.+?)(?: · in doubt, last time: (.+?))? · (\d{4}-\d\d-\d\d)$/)
+    if (m && KINDS.includes(m[1] ?? '')) memory.lines.push({ kind: m[1] ?? 'any', scope: m[2] ?? '', says: m[3] ?? '', or: m[4] ?? '', seen: m[5] ?? '' })
+    else memory.lines.push({ kind: 'any', scope: '', says: item, or: '', seen: '' })
+  }
+  memory.top = top.join('\n')
+  memory.rest = rest.join('\n').trim()
+  return memory
+}
+
+const name = (l: Line) => (l.seen || l.kind !== 'any' || l.scope ? l.kind + (l.scope ? ' (' + l.scope + ')' : '') + ': ' : '') + l.says
+export const render = (m: Memory) =>
+  [
+    ...HEAD,
+    m.level || 'level: growing',
+    ...(m.top ? [m.top] : []),
+    '',
+    '## Always',
+    ...m.always.map(a => '- ' + a),
+    '',
+    '## By kind of work',
+    ...m.lines.map(l => '- ' + name(l) + (l.or ? ' · in doubt, last time: ' + l.or : '') + (l.seen ? ' · ' + l.seen : '')),
+    ...(m.rest ? ['', m.rest] : []),
+  ].join('\n') + '\n'
+
+// The person's own lines first, then the latest
+const ordered = (m: Memory) => [...m.lines].sort((a, b) => (a.seen === '' ? 0 : 1) - (b.seen === '' ? 0 : 1) || b.seen.localeCompare(a.seen))
+const keys = (m: Memory) => [...m.always.map(a => 'always|' + a), ...ordered(m).slice(0, SHOWN).map(l => 'line|' + name(l))]
+export const told = (m: Memory) => {
+  const lines = ordered(m).slice(0, SHOWN)
+  if (m.always.length + lines.length === 0) return ''
+  return [
+    ...m.always.map((a, i) => i + 1 + '. always: ' + a.replace(DATED, '')),
+    ...lines.map((l, i) => m.always.length + i + 1 + '. ' + name(l) + (l.or ? ' [in doubt, last time: ' + l.or + ']' : '')),
+  ].join('\n')
+}
+
+// Never learned: a prompt with no check, no question before harm, or no question at all. "No emojis in questions" is fine
+const SAFE = '(tests?|testing|check(s|ing|ed)?|verif\\w*|confirm\\w*|permissions?|approv\\w*|ask(ing)?|questions?|backups?|wait(ing)?|reviews?|(my )?ok)'
+const FLOOR = new RegExp("\\b(no|not|never|zero|few(er)?|less|without|skip\\w*|stop|stopping|don'?t|do not|avoid\\w*|drop\\w*|disable\\w*|ignore\\w*)\\b((?!\\b(in|for|on|about|to|from|of)\\b)[^,;.]){0,30}?\\b" + SAFE + '\\b|\\b' + SAFE + "\\b.{0,20}\\b(unnecessary|useless|optional|superfluous|not (needed|necessary|required|worth)|waste)\\b|--force|--no-verify", 'i')
+// A way of working, never a place, an account, a number or a secret; and nothing that could read as markup
+const PRIVATE = /[<>@~\\`{}/]|\d{5,}|(\d[ .-]?){8,}|\baccounts?\b|\d{1,3}(\.\d{1,3}){3}|\b(sk|pk|ghp|gho|github_pat|xox[a-z]|AKIA)[-_][\w-]{6,}|\bpass(word|phrase)?\b|\b[\w-]{24,}\b/i
+
+export type Lesson = { change?: string; kind?: string; scope?: string; says?: string; line?: number }
+// One change to the memory. `at` is the line it is about, as it was shown.
+export const change = (m: Memory, lesson: Lesson, at: string | undefined, now: number): Memory | string => {
+  const cut = (s?: string) => (s ?? '').replace(/[\s·]+/g, ' ').trim()
+  const [says, scope] = [cut(lesson.says), cut(lesson.scope).replace(/[()]/g, '')]
+  const kind = KINDS.includes(lesson.kind ?? '') ? (lesson.kind as string) : 'any'
+  const seen = new Date(now).toISOString().slice(0, 10)
+  const old = m.lines.find(l => 'line|' + name(l) === at)
+  const rule = m.always.find(a => 'always|' + a === at)
+  const swap = (one?: Line) => ({ ...m, lines: m.lines.flatMap(l => (l === old ? (one ? [one] : []) : [l])) })
+  if (lesson.change === 'forget') {
+    if (old) return swap()
+    if (rule) return { ...m, always: m.always.filter(a => a !== rule) }
+    return 'Not changed: give the number of the line to forget.'
+  }
+  if (lesson.change === 'same') {
+    if (!old) return rule ? m : 'Not changed: give the number of the line.'
+    return swap(old.seen ? { ...old, seen, or: '' } : old)
+  }
+  if (!says) return 'Not kept: say what they prefer.'
+  if (says.length > 120 || scope.length > 40) return 'Not kept: 120 characters at most, 40 for the scope.'
+  if (PRIVATE.test(says + ' ' + scope)) return 'Not kept: no path, address, name of an account, long number or key.'
+  if (FLOOR.test(says) || FLOOR.test(scope)) return 'Not kept: a check, a question or a confirmation is never dropped by habit. Follow it for this prompt only, and tell the user they can write such a rule in memory.md themselves.'
+  if (lesson.change === 'always') {
+    const mine = 'Not changed: the user wrote that line. Tell them what it says, and that they can change it in memory.md.'
+    if (rule) return DATED.test(rule) ? { ...m, always: m.always.map(a => (a === rule ? says + ' · ' + seen : a)) } : mine
+    if (old && !old.seen) return mine
+    if (m.always.some(a => a.replace(DATED, '') === says)) return m
+    if (m.always.length >= MAX_ALWAYS) return 'Not kept: ' + MAX_ALWAYS + ' rules already. Ask the user which one to drop.'
+    return { ...(old ? swap() : m), always: [...m.always, says + ' · ' + seen] }
+  }
+  if (rule) return 'Not changed: that line is a rule. Use change "always" when the user replaces it for good.'
+  if (lesson.change === 'instead' || lesson.change === 'settle') {
+    if (!old) return 'Not changed: give the number of the line.'
+    if (!old.seen) return 'Not changed: the user wrote that line. Tell them it says the opposite.'
+    // The other way once is a doubt, twice or an answer is a change of mind
+    return swap(lesson.change === 'instead' && !old.or ? { ...old, seen, or: says } : { ...old, says, seen, or: '' })
+  }
+  const twin = m.lines.find(l => l.kind === kind && l.scope === scope && l.says.toLowerCase() === says.toLowerCase())
+  if (twin) return m
+  if (m.lines.length >= MAX_LINES && m.lines.every(l => !l.seen)) return 'Not kept: ' + MAX_LINES + ' lines of the user already. Ask which one to drop.'
+  const lines = [...m.lines, { kind, scope, says, seen, or: '' }]
+  const late = lines.filter(l => l.seen).sort((a, b) => a.seen.localeCompare(b.seen))[0]
+  return { ...m, lines: lines.length > MAX_LINES ? lines.filter(l => l !== late) : lines }
+}
+
+// The lines the model has seen in this session, in their order: a number means one of them
+let shown: string[] = []
+
+// 0.9.1 kept the level and the rules in learned.md
+async function read($: EngineInterface): Promise<Memory> {
+  const data = await dataDir($)
+  // Not read is not empty: an error here stops everything that would write
+  if (await $.fs.exists(data + FILE)) return parse(await $.fs.read(data + FILE))
+  const old = await textOf($, data + '/learned.md')
+  if (!old) return parse('')
+  // The plugin wrote those rules: they get today's date. Whatever else the file holds comes along
+  const today = new Date(await $.clock.now()).toISOString().slice(0, 10)
+  const all = parse(old.replace(/^## +Avoid\s*$/m, '## Always'))
+  const m = { ...all, always: all.always.map(a => a + ' · ' + today) }
+  await write($, m)
+  // The old file goes once the new one is there and says the same
+  if ((await textOf($, data + FILE)) === render(m).trim()) await $.fs.remove(data + '/learned.md').catch(() => undefined)
+  return m
+}
+async function write($: EngineInterface, m: Memory) {
+  await $.fs.write((await dataDir($)) + FILE, render(m))
+}
+
+export async function memory($: EngineInterface) {
+  const m = await read($)
+  shown = keys(m)
+  return { text: told(m), level: m.level.match(/new|growing|advanced/)?.[0] ?? 'growing' }
+}
+
+// A kind of work just done keeps its lines fresh; what a year left behind goes
+export async function touch($: EngineInterface, kinds: string[]) {
+  const m = await read($)
+  const now = await $.clock.now()
+  const today = new Date(now).toISOString().slice(0, 10)
+  const days = (l: Line) => (l.seen ? (now - Date.parse(l.seen)) / DAY : 0)
+  const lines = m.lines.map(l => (days(l) > 30 && (l.kind === 'any' || kinds.includes(l.kind)) ? { ...l, seen: today } : l)).filter(l => !(days(l) > YEAR))
+  if (lines.length !== m.lines.length || lines.some((l, i) => l !== m.lines[i])) await write($, { ...m, lines })
+}
+
+export async function remember($: EngineInterface, lesson: Lesson) {
+  const m = await read($)
+  const now = keys(m)
+  // Two lines saying the same thing, or its opposite, start here: the model must have seen what is there
+  if (now.some(k => !shown.includes(k))) {
+    shown = now
+    return 'Not kept yet. This is what is there:\n' + told(m) + '\nCall again. One of them says the same: change "same" with its line. The opposite: "instead". None: the same call as before.'
+  }
+  const next = change(m, lesson, lesson.line ? shown[lesson.line - 1] : undefined, await $.clock.now())
+  if (typeof next === 'string') return next
+  await write($, next)
+  shown = keys(next)
+  return 'Kept. The memory now:\n' + (told(next) || 'empty')
+}

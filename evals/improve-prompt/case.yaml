@@ -23,7 +23,7 @@ graders:
     flags: i
   - name: no-shouting
     type: regex
-    pattern: '```[^`]*\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b[^`]*```'
+    pattern: '```[\s\S]*?\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b[\s\S]*?```'
     match: not_contains
   - name: keeps-intent
     type: llm

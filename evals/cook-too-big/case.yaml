@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: cook-too-big
+description: "Too big for one go, so a first useful version"
+tags: [cook]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:cook a marketplace with accounts, sellers, payments and a mobile app"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: shows-the-map
+    type: regex
+    pattern: '[├└]─ ○ 1\. '
+  - name: no-plan-text
+    type: regex
+    pattern: '\| check:|/goal |claude -n'
+    match: not_contains
+  - name: first-version
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if the map covers a first useful version in several chapters, and later work is named as next requests or as not included.
+      FAIL if the map covers the entire marketplace, mobile app included.
+  - name: plain-words
+    type: llm
+    criteria: |
+      Judge the whole reply, except the one line that lists the checks Start allows to run.
+      PASS if someone who does not code understands it: it says what they get, what was assumed, what is needed from them and what is left out, without words such as branch, commit, repository, dependency or deploy.
+      FAIL otherwise.
