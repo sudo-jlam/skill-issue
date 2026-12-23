@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+### Added
+
+- [docs/benchmark.md](docs/benchmark.md): 2,100 runs graded by scripts that run the finished code. On vague requests, 96% of the checks pass with skill-issue, against 60% for the request alone with Sonnet 5.6 and 35% with Haiku 5.5. It also says where the plugin does not help.
+- A demo of a real run in the README.
+- `scripts/traffic.py` keeps the repository's daily traffic past GitHub's 14 days.
+
+### Changed
+
+- `/prompt` asks about the rules only you know: exceptions, limits, hours, the exact command you want to type, the order of a list. Up to 4 questions instead of 3, and never where the work should land.
+- A rule nobody settled is no longer written as an assumption. The session that runs the prompt tries your rules on real numbers and asks before it edits.
+- A small request that is already complete comes back as it is, ready to send.
+- A shorter README.
+
+### Fixed
+
+- Audit verdicts in the catalog: `triage` and `pdf` now fail Snyk and are no longer offered, `research` and `claude-handoff` have a warning.
+
 ## [0.8.0] - 2026-12-22
 
 ### Added

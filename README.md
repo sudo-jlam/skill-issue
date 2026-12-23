@@ -6,6 +6,10 @@
 
 Type a rough request in Claude Code. Get back a prompt with the scope, the limits and a way to check the work.
 
+<p align="center">
+  <img src="assets/demo.gif" alt="A real run: one line about a button that falls off the screen becomes a full prompt" width="760">
+</p>
+
 ```
 /prompt a worksheet on fractions for my 10-year-old students
 /prompt a website for my flower shop
@@ -52,6 +56,18 @@ Under it, you read what it assumed: your phone's screen is between 320 and 430px
 - **A skill that fits.** It picks one from a catalog built on [skills.sh](https://skills.sh) installs and security audits. Nothing is installed without your OK.
 - **It remembers corrections.** Say "never do X" once and it becomes a rule for later prompts.
 
+## Does it help?
+
+We gave Claude vague requests for a small app, then ran the finished code through hidden checks. Share of checks passed:
+
+| | Sonnet 5.6 | Haiku 5.5 |
+|---|---|---|
+| Your request alone | 60% | 35% |
+| Your request + "Ask me questions first if anything is unclear." | 87% | 66% |
+| With skill-issue | **96%** | **96%** |
+
+It takes two to three minutes in all instead of half a minute, and costs more. With Sonnet, its lead over that free sentence comes from one task of eight, and a small, clear request gains nothing. [All the numbers, failures included](docs/benchmark.md).
+
 ## Commands
 
 | Command | What it does |
@@ -66,6 +82,6 @@ Your profile is a file on your machine. The skill search sends a few words descr
 
 ## More
 
-[How it works](docs/how-it-works.md) · [Using Claude well](docs/guide.md) · [Use cases](docs/use-cases.md) · [Settings and updates](docs/settings.md) · [Evals](docs/evals.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[How it works](docs/how-it-works.md) · [Using Claude well](docs/guide.md) · [Use cases](docs/use-cases.md) · [Settings and updates](docs/settings.md) · [Evals](docs/evals.md) · [Benchmark](docs/benchmark.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 [MIT license](LICENSE)

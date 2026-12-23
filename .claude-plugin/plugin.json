@@ -1,7 +1,7 @@
 {
   "name": "skill-issue",
   "displayName": "Skill Issue",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Turns a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to how you work and to the best agent skills for the job. Make no mistakes.",
   "author": {
     "name": "sudo-jlam"
@@ -39,7 +39,7 @@
     "questions": {
       "type": "string",
       "title": "Questions before writing",
-      "description": "auto: none for a small, clear request, up to 3 short ones otherwise. Improve, at the end, asks a deeper round.",
+      "description": "auto: none for a small, clear request, up to 4 short ones otherwise. Improve, at the end, asks a deeper round.",
       "options": [
         "auto",
         "always",
