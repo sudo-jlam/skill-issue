@@ -62,11 +62,10 @@ We gave Claude vague requests for a small app, then ran the finished code throug
 
 | | Sonnet 5.6 | Haiku 5.5 |
 |---|---|---|
-| Your request alone | 60% | 35% |
-| Your request + "Ask me questions first if anything is unclear." | 87% | 66% |
-| With skill-issue | **96%** | **96%** |
+| Your request + "Ask me questions first if anything is unclear." | 75% | 66% |
+| With skill-issue | **88%** | **96%** |
 
-It takes two to three minutes in all instead of half a minute, and costs more. With Sonnet, its lead over that free sentence comes from one task of eight, and a small, clear request gains nothing. [All the numbers, failures included](docs/benchmark.md).
+The two columns come from different requests: Sonnet with version 0.9.1, Haiku with 0.9.0. It takes one and a half to three minutes in all instead of about half a minute, and costs more. With Sonnet, a small, clear request gains nothing. [All the numbers, failures included](docs/benchmark.md).
 
 ## Commands
 

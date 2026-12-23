@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-23
+
+### Added
+
+- Benchmark series 5, on eight requests the skill had never seen: with Sonnet 5.6, 88% of the checks pass with skill-issue, against 75% for the request plus "Ask me questions first if anything is unclear." ([docs/benchmark.md](docs/benchmark.md)).
+
 ### Changed
 
 - `/prompt` also asks when a number changes (weekends, holidays, seasons) and what happens when nothing is left, and no longer guesses an outcome your customers would notice.

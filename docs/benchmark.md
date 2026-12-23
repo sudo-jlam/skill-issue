@@ -1,10 +1,40 @@
 # Does skill-issue give better results?
 
-Measured on 2026-12-22 and 23. 2,100 runs, two models, graded by scripts that run the finished code. Series 4 measures the current version.
+Measured on 2026-12-22 and 23. 2,260 runs, two models, graded by scripts that run the finished code. Series 5 measures the current version, 0.9.1, on Sonnet only. The latest Haiku numbers are from 0.9.0 (series 4).
 
-**Short answer: on vague requests, 96% of the checks pass with skill-issue, on both models. The request alone passes 60% with Sonnet 5.6 and 35% with Haiku 5.5. Adding "Ask me questions first if anything is unclear." to your request is free and gets much of the way: 87% with Sonnet, 66% with Haiku. With Haiku, skill-issue clearly beats that sentence. With Sonnet, its lead comes from one task out of eight. On small, clear requests there is nothing to gain with Sonnet.**
+**Short answer: on vague requests, skill-issue beats adding "Ask me questions first if anything is unclear." to your request. With Sonnet 5.6, 88% of the checks pass against 75%, and the lead holds whichever task is left out. With Haiku 5.5, 96% against 66% (version 0.9.0, other requests). That sentence is free, though, and skill-issue costs about 2.6 times as much and takes about 2.6 times as long with Sonnet. On small, clear requests there is nothing to gain with Sonnet.**
 
-## Series 4: the current version, on requests it had never seen
+## Series 5: the current version, on requests it had never seen
+
+Eight requests such as "add loan bikes" or "we lose money on the small repairs", on a small program for a bicycle repair shop. Written like series 4 by a separate Claude session that was not told about the skill or its changes, opened after the skill was committed (`e4a0413`), and committed before the first run (`237c618`). 10 runs per task and per arm, Sonnet 5.6 only. The request alone was not run.
+
+| Sonnet 5.6 | Checks passed | Everything right | Median time | Median cost | Cost per perfect result |
+|---|---|---|---|---|---|
+| Request + "ask me questions first" | 74.6% (71 to 79) | 38.8% | 34 s | $0.118 | $0.30 |
+| skill-issue | **88.4%** (85 to 92) | **67.5%** | 89 s | $0.307 | $0.45 |
+
+The difference is +13.7 points (9 to 19). Whichever task is left out, it stays between +11.7 and +15.8, and its interval never reaches 0.
+
+| Checks passed, by task | Request + "ask me questions first" | skill-issue |
+|---|---|---|
+| small-repairs | 72% | 100% |
+| warranty | 98% | 100% |
+| what-to-do-next | 98% | 100% |
+| order-list | 89% | 97% |
+| bikes-that-stay | 64% | 92% |
+| angry-about-the-bill | 92% | 91% |
+| till | 67% | 87% |
+| loan-bikes | 18% | 40% |
+
+What changed since 0.9.0: `/prompt` also asks when a number changes and what happens when nothing is left, and small changes no longer get `/code-review`. In series 3 and 4, the Sonnet runs whose prompt asked for that review had a median build of 105 s against 51 s, with no clear gain in checks. Those runs were not drawn at random, so this is a hint, not a proof.
+
+What still fails:
+
+- angry-about-the-bill: no skill-issue run is perfect, against 6 of 10 with the free sentence. The code also applies the new limit at pickup, so a bike whose bill was already over it is held back. In some runs the simulated owner had agreed to that when asked, but the grader counts it as a failure in all 10.
+- loan-bikes: in most runs the owner has to register the loan bikes before lending one, when they only want to type `lend 4`.
+- till: 6 runs of 10 miss that cash is rounded to 0.05.
+
+## Series 4: version 0.9.0
 
 Eight requests such as "we keep promising more than we can bake" or "the takings are never what I count in the evening", on a small order book for a bakery. A simulated owner has exact rules in mind and gives one only when asked. 10 runs per task and per arm.
 
@@ -89,7 +119,7 @@ With Sonnet there is nothing to gain: send the request as it is. With Haiku the 
 
 ## Limits
 
-- The owner is a model, not a person, and Claude wrote the tasks: the session that built this benchmark for series 1 and 2, a session blind to the skill for series 3 and 4.
+- The owner is a model, not a person, and Claude wrote the tasks: the session that built this benchmark for series 1 and 2, a session blind to the skill for series 3, 4 and 5.
 - The apps are small, about 500 lines. Nothing here measures a large codebase.
 - `/prompt` always writes with Sonnet, so the Haiku rows are Sonnet writing for Haiku. That is where the cost comes from.
 - The runs had no profile and no learned corrections, and other skills were hidden. Skill choice, memory and prompts for other AIs were not tested.
@@ -103,4 +133,4 @@ With Sonnet there is nothing to gain: send the request as it is. With Haiku the 
     benchmarks/run.py out.jsonl --runs 10                          # series 1
     benchmarks/report.py benchmarks/results/sonnet-5-6.jsonl
 
-`--set studio` is series 2 and `--set rental` is series 3. It needs Linux with bubblewrap and a logged-in Claude Code. Every prompt, question, answer, reply and patch is in `benchmarks/results/`.
+`--set studio` is series 2, `--set rental` is series 3 and `--set bikes` is series 5 (run with `--arms raw+ask,skill-issue`). It needs Linux with bubblewrap and a logged-in Claude Code. Every prompt, question, answer, reply and patch is in `benchmarks/results/`.
