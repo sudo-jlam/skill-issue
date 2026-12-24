@@ -11,7 +11,7 @@ A debug prompt carries:
 
 Questions worth asking: always or only sometimes; act or only explain. When the program does what its code says and people still complain, the rules are what is wrong: ask for the right ones (step 2 of SKILL.md).
 
-Likely extras: a bug-diagnosis skill; higher effort for code the user did not write.
+Higher effort for code the user did not write.
 
 ## Grill
 

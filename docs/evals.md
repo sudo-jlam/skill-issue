@@ -174,12 +174,12 @@ The last one matters most: a perfect choice of useless skills is worth nothing. 
 
 `python3 benchmarks/choice.py` measures the first three and Exact (`--check` is free).
 
-**160 requests by people who know nothing of the plugin.** Sixteen invented people (a nurse, a baker, a student, a bank's systems engineer, a retired carpenter...), played by Claude, each wrote what they would really type, in French or English. Three judges, also Claude, who saw only the request and the bare list of skills, said what they would hand over. Each judge, and the plugin, is scored on what the two others said. Two runs each, Sonnet 5.6 at low effort, 2026-12-23:
+**160 requests by people who know nothing of the plugin.** Sixteen invented people (a nurse, a baker, a student, a bank's systems engineer, a retired carpenter...), played by Claude, each wrote what they would really type, in French or English. Three judges, also Claude, who saw only the request and the bare list of skills, said what they would hand over. Each judge, and the plugin, is scored on what the two others said. Averages of 5 runs for 0.9.1 and 11 for the new version, Sonnet 5.6 at low effort, 2026-12-23. One run moves by 6 points either way, so one alone proves little:
 
 | | Found | Useful | None |
 |---|---|---|---|
-| 0.9.1 | 64% | 88% | 97% |
-| Now | **93%** | **97%** | **99%** |
+| 0.9.1 | 63% | 88% | 97% |
+| Now | **88%** (83 to 95) | **95%** | **98%** |
 | The three judges themselves | 74 to 100% | 93 to 100% | 98 to 100% |
 
 **60 requests written before their author saw the catalog**, opened once the rules were frozen, 28 skills to find:
@@ -202,3 +202,21 @@ What is missed is mostly the second skill of a request that holds two jobs: the 
 Sonnet passes these tasks alone, so they are too easy to show a gain, and the skill only cost more. Harder tasks are the next step.
 
 Limits: the people and the judges are AI, not customers, and only the choice was tested, without the rest of `/prompt`. With 60 requests, a share of 90% is known to about 8 points.
+
+## The reviewer of /cook
+
+Ten copies of a food co-op program (29 hidden checks), each with one planted fault that its own 100% green tests miss, and five clean copies. The reviewer gets the plan, the folder and the brief `/cook` uses, nothing else. Sonnet 5.6 at medium effort, 2026-12-24, one run a copy:
+
+| | Planted faults found | Median time | Cost of a review | Other remarks a copy |
+|---|---|---|---|---|
+| First brief | 9 of 10 | 4 to 5 min | $0.17 | 7 |
+| The brief in this version | 9 of 10 | 1 min | $0.14 | 2 |
+
+The remarks on the clean copies were true as well, but small: they pointed at real flaws of the reference solution, such as an export that writes over the data file and loses the undo history. A finding counts only when the command it gives really fails.
+
+Two real `/cook` runs of the first chapter of a book club app with logins and deposits: in both, 3 steps passed and one was blocked for want of a phone, and the review found that a name or a password with an apostrophe typed on a phone was refused. Two runs show that it works, not how often.
+
+## Are the tests any good?
+
+`claude plugin test .` runs 156 tests. To see what they would miss, 233 places in `hooks/` were broken one at a time: the tests noticed 71%, from 66% before the review of this release. The tests of `guard.ts` came after that count. Most of what is left is wording, animation and code that gives the same result either way.
+

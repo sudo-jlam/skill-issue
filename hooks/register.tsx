@@ -2,12 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Bar, Dish, Ready, Run } from '../types'
-import { TARGETS, TYPES, context, flags, load, shown } from './context'
+import { TARGETS, context, flags, load, shown } from './context'
 import type { Mode } from './context'
-import { call, chapterOver, check, dots, follow, forget, fresh, guard, isCooking, isPending, keep, rest, resume, served } from './cook'
+import { answered, call, chapterOver, check, follow, forget, fresh, isCooking, isPending, isWaiting, keep, protect, rest, resume, served, stir, stirred, witness } from './cook'
+import { isOurs } from './guard'
+import { MARKS, NOW, dots } from './plan'
 import { boosted, buttons, ended, offer, offerCook, running, started, stepped, submitted, worked } from './deliver'
 import { UNAVAILABLE, trusted } from './owners'
-import { KINDS, remember } from './memory'
+import { KINDS, TYPES, remember } from './memory'
 import type { Lesson } from './memory'
 
 const SEARCH = 'mcp__skill-issue__search'
@@ -16,6 +18,8 @@ const PLAN = 'mcp__skill-issue__plan'
 const CHECK = 'mcp__skill-issue__check'
 const REMEMBER = 'mcp__skill-issue__remember'
 const MAP = 'skill-issue-map'
+// These change no file of a project
+const QUIET = /^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch|AskUserQuestion|Skill|TodoWrite|Task(Create|Update|Get|List|Output)|mcp__skill-issue__\w+)$/
 
 // Our Vercel function in backend/: it searches skills.sh and keeps skills with three Pass audits.
 export const SEARCH_URL = 'https://skill-issue-search.vercel.app/api/search'
@@ -231,15 +235,19 @@ export const register: Register = (on, options) => {
     })
     await $.tool.register({
       name: 'check',
-      description: 'The work of a /cook plan only: runs the approved check of one step, records the result and ticks the plan. "all" runs every passed check again.',
+      description: 'The work of a /cook plan only: runs the approved check of one step, records the result and ticks the plan. "all" runs every passed check again. It also writes in the plan what the work learned.',
       inputSchema: {
         type: 'object',
         properties: {
           step: { type: 'string', maxLength: 8, description: 'The step number, such as "2.1", or "all"' },
           note: { type: 'string', maxLength: 300, description: 'look: what you saw. ask: what the user answered' },
           blocked: { type: 'string', maxLength: 300, description: 'Why the step cannot be done now' },
+          branch: { type: 'string', maxLength: 300, description: 'The branch of the work, once' },
+          start: { type: 'string', maxLength: 300, description: 'The command that opens the result' },
+          try: { type: 'string', maxLength: 300, description: 'One thing the user can try now' },
+          shot: { type: 'string', maxLength: 300, description: 'The path of the latest screenshot' },
+          decision: { type: 'string', maxLength: 300, description: 'A decision the plan did not settle, and why' },
         },
-        required: ['step'],
       },
       isDeferred: false,
     })
@@ -279,6 +287,9 @@ export const register: Register = (on, options) => {
     await submitted($, e)
     if (e.turnId) return next(e)
     forget()
+    stir()
+    // The person typed or said it: a report of a background task is no answer
+    if (e.origin?.kind === 'composer' || e.origin?.kind === 'bridge') answered()
     await rest($)
     await drawGag($)
     await update($, run, () => ({ questions: 0 }))
@@ -319,8 +330,8 @@ export const register: Register = (on, options) => {
     return { result: text ? await keep($, text) : (await resume($, project ?? '')) || 'No unfinished project.' }
   }).catch(() => ({ result: 'plan failed: write the plan in the reply, as with the hooks off' }))
   on('tool.call', { tool: REMEMBER }, async ($, e) => ({ result: await remember($, e as unknown as Lesson) })).catch(() => ({ result: 'Not kept: the plugin could not write it.' }))
-  // Anything that goes wrong here is no pass
-  on('tool.call', { tool: CHECK }, async ($, e) => ({ result: await check($, e as unknown as { step?: string; note?: string; blocked?: string }) })).catch(() => ({ result: 'NOT RUN: the check tool failed, the step stays open' }))
+  // Anything that goes wrong here is no pass, and says what it was
+  on('tool.call', { tool: CHECK }, async ($, e) => ({ result: await check($, e as unknown as Parameters<typeof check>[1]) })).catch((_, __, next) => ({ result: 'NOT RUN: the check tool failed, the step stays open. ' + String((next as unknown as { error?: { message?: string } }).error?.message ?? '').slice(0, 300) }))
 
   on('tool.call', { tool: LOAD }, async ($, e) => {
     const { types = [], target = 'claude-code', needs = [] } = e as unknown as { types?: string[]; target?: string; needs?: string[] }
@@ -330,7 +341,7 @@ export const register: Register = (on, options) => {
 
   // A test that already passed is changed only with the user's yes. A guard that breaks lets nothing through
   on('tool.call', { tool: /^(Edit|Write)$/ }, async ($, e, next) => {
-    const no = isCooking() ? await guard($, e).catch(() => 'The check on changed tests failed: ask the user before changing a test.') : undefined
+    const no = await protect($, e).catch(() => 'The check on changed tests failed: ask the user before changing a test.')
     return no ? { deny: no } : next(e)
   })
 
@@ -339,7 +350,10 @@ export const register: Register = (on, options) => {
     const { questions } = e as unknown as { questions?: unknown[] }
     await update($, run, r => ({ ...r, questions: r.questions + (Array.isArray(questions) ? questions.length : 1) }))
     if (running() && !e.agentId && mode !== 'quick') await show($, 2, 'Questions')
-    return next(e)
+    const out = await next(e)
+    // Our own questions settle no step of a plan
+    if (!isOurs()) answered(Object.keys((out as { result?: { answers?: object } }).result?.answers ?? {}).length)
+    return out
   })
 
   // Each file the run reads: the band counts them. Read only, the call goes on untouched.
@@ -357,7 +371,11 @@ export const register: Register = (on, options) => {
   // What the turn did besides reading decides whether "Here" may take the run out of the conversation.
   on('tool.call', async ($, e, next) => {
     if (!e.agentId) worked(e.tool)
+    const since = stirred()
     const out = await next(e)
+    if (e.tool === 'Bash') witness((e as unknown as { command?: string }).command ?? '', out as Parameters<typeof witness>[1], since)
+    // Whatever may have changed the code, a tool this plugin does not know included
+    else if (!QUIET.test(e.tool)) stir()
     // Reading its plan is how the work of a /cook starts, in this session or a new one
     if (!e.agentId && !running() && e.tool === 'Read') await follow($, e).catch(() => {})
     return out
@@ -427,7 +445,7 @@ export const register: Register = (on, options) => {
     if (!now) {
       return (
         <Box columnGap={2} flexWrap="wrap">
-          <Text bold>{done?.cook ? (done.cook.chapter > 1 ? 'Chapter ' + done.cook.chapter + ' of ' + done.cook.chapters : 'Ready to cook') : 'Prompt ready'}</Text>
+          <Text bold>{done?.cook ? (done.cook.isStarted ? 'Chapter ' + done.cook.chapter + ' of ' + done.cook.chapters : 'Ready to cook') : 'Prompt ready'}</Text>
           {buttons($, done as Ready).map(b => (
             <Button key={b.key} plain hotkey={b.hotkey} label={b.label} onPress={b.run} />
           ))}
@@ -468,8 +486,6 @@ export const register: Register = (on, options) => {
     // Under 22 columns a chapter, names are cut to pieces: the tree reads better
     const canSplit = width / now.chapters.length >= 22
     const isTree = !canSplit || (await read($, view)) === 'tree'
-    const mark = { x: '✓', '~': '◆', '!': '!', ' ': '○' } as const
-    const toneOf = (m: keyof typeof mark) => (m === ' ' ? 'todo' : m === '!' ? 'blocked' : 'done')
     const current = now.chapters.find(c => c.steps.some(x => x.mark === ' '))
     return (
       <Box flexDirection="column">
@@ -495,8 +511,8 @@ export const register: Register = (on, options) => {
                 <Box flexDirection="column" width={Math.floor(width / now.chapters.length) - 2}>
                   <Text bold color={TONES[tone]}>{c.name + ' ' + done + '/' + c.steps.length}</Text>
                   {c.steps.map(x => (
-                    <Text color={x === next ? 'claude' : TONES[toneOf(x.mark)]} dimColor={x.mark === ' ' && x !== next} bold={x === next}>
-                      {(x === next ? '◉' : mark[x.mark]) + ' ' + x.name}
+                    <Text color={x === next ? 'claude' : TONES[MARKS[x.mark].tone]} dimColor={x.mark === ' ' && x !== next} bold={x === next}>
+                      {(x === next ? NOW : MARKS[x.mark].sign) + ' ' + x.name}
                     </Text>
                   ))}
                 </Box>
@@ -525,8 +541,8 @@ export const register: Register = (on, options) => {
     await update($, bar, () => null)
     const isRun = running()
     const reply = ended()
-    if (e.reason === 'answer' && (isPending() || !isRun)) {
-      const dishReady = await (isPending() ? served($) : chapterOver($)).catch(() => undefined)
+    if (e.reason === 'answer' && (isPending() || (!isRun && !reply))) {
+      const dishReady = await (isPending() || isWaiting() ? served($) : chapterOver($)).catch(() => undefined)
       if (dishReady) await offerCook($, dishReady).catch(() => {})
       if (dishReady) {
         await shown($, reply || e.answer).catch(() => {})

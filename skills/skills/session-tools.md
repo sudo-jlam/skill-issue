@@ -1,6 +1,6 @@
 # Session tools
 
-A session tool is a plugin whose hooks or MCP server act in every session: the catalog lines tagged `#session`. It gains only when the user's habits match its signal and costs tokens in every session otherwise, so it is offered on a signal, and installed only after the user's OK. Setup and /skill-issue:skills both follow this file.
+A session tool is a plugin whose hooks or MCP server act in every session: the catalog lines tagged `#session`. It gains only when the user's habits match its signal and costs tokens in every session otherwise, so it is offered on a signal, and installed only after the user's OK.
 
 ## Offer
 

@@ -5,8 +5,8 @@ An instruction prompt carries:
 - The role in one sentence, the audience, and the product it runs in.
 - Goal and success criteria.
 - Tools: each one, when to use it, and the autonomy rule: what runs alone and what asks first.
-- Output: length, format, voice. A spoken assistant answers in short sentences without markdown.
-- Examples in `<example>` tags when tone or format matters.
+- Output: length, format and voice, described as writing choices. A spoken assistant answers in short sentences without markdown.
+- 3 to 5 examples in `<example>` tags when tone or format matters.
 
 For a skill, a CLAUDE.md or an AGENTS.md: write only what the reader cannot find by looking, keep it short, and use a skill-writing skill when the session has one.
 

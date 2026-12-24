@@ -1,6 +1,6 @@
 # Learn: the user wants to understand or study something
 
-Material the user makes for others (lessons, rubrics, exam reviews) is a writing prompt: [writing.md](writing.md).
+Material the user makes for others (lessons, rubrics, exam reviews) is the writing type.
 
 A learning prompt carries:
 

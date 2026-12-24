@@ -1,11 +1,10 @@
 import type { EngineInterface, PluginOptions } from 'claude-code'
 
 import { dataDir, textOf as get } from './lib'
-import { memory, touch } from './memory'
+import { TYPES, memory, touch } from './memory'
 import { project } from './project'
 
 // What /prompt reads: the fixed part goes after the skill's text, the rest comes from one `load` call.
-export const TYPES = ['task', 'app', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
 export const TARGETS = ['claude-code', 'claude-api', 'claude-chat', 'openai', 'codex', 'gemini']
 const VENDOR: Record<string, string> = { openai: 'openai', codex: 'openai', gemini: 'google' }
 const DAY = 86_400_000
@@ -47,6 +46,8 @@ export const compact = (catalog: string, needs: string[]) => {
 
 const updated = (text: string) => Date.parse(text.match(/^updated: (\d{4}-\d\d-\d\d)/m)?.[1] ?? '')
 const older = (text: string, days: number, now: number) => !(now - updated(text) < days * DAY)
+// Where a rule comes from is for the person who checks it
+const plain = (text: string) => text.replace(/^Sources?:.*\n?/gm, '')
 const part = (name: string, text: string) => '<' + name + '>\n' + (text || 'none') + '\n</' + name + '>'
 
 // Marker files to write once the reply that shows their line is out
@@ -130,10 +131,9 @@ export async function context($: EngineInterface, request: string, options: Plug
     ...(isCode || last === 'codex' ? [part('project', await project($).catch(() => ''))] : []),
     ...(isQuick || isCook ? [] : [part('level', level.trim())]),
     ...(target ? [part('target-' + last, target)] : []),
-    ...(native ? [part('native', native)] : []),
+    ...(native ? [part('native', plain(native))] : []),
     ...(needs ? [part('needs', needs.split('\n').filter(l => l.startsWith('- ')).join('\n'))] : []),
-    // Where a rule comes from is for the person who checks it
-    ...(isQuick || isCook ? [] : [part('notes-' + vendor, notes.replace(/^Sources?:.*\n?/gm, ''))]),
+    ...(isQuick || isCook ? [] : [part('notes-' + vendor, plain(notes))]),
     // The quick run read no type file and no catalog, which the questions and the new draft build on
     ...(grill ? [part('improve', (wasQuick ? 'The last run was quick: first call `mcp__skill-issue__load` with the type and the target of that prompt.\n\n' : '') + grill)] : []),
   ].join('\n\n')
@@ -161,8 +161,8 @@ export async function load($: EngineInterface, types: string[], target: string, 
     ...files,
     ...(unsaid ? [part('unsaid', unsaid)] : []),
     ...(where ? [part('target-' + target, where)] : []),
-    ...(native ? [part('native', native)] : []),
-    ...(notes ? [part('notes-' + vendor, notes)] : []),
+    ...(native ? [part('native', plain(native))] : []),
+    ...(notes ? [part('notes-' + vendor, plain(notes))] : []),
     ...(catalog ? [part('catalog', 'Audits as of ' + (catalog.match(/^updated: (\S+)/m)?.[1] ?? 'unknown') + '\n' + (compact(catalog, needs) || 'No line for these needs'))] : []),
   ].join('\n\n')
 }

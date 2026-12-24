@@ -1,7 +1,8 @@
 updated: 2026-12-23
 # Native Claude Code features
 
-Claude Code target only. Add a feature when its trigger fits. Sources are pages under https://code.claude.com/docs/en
+Claude Code target only. Add a feature when its trigger fits.
+Sources: pages under https://code.claude.com/docs/en
 
 ## What the user says, what helps
 People describe the need, not the tool. Match the meaning, in any language:

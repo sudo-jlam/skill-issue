@@ -61,7 +61,7 @@ Measured for `/prompt` only: vague requests for a small program, then hidden tes
 - It is slower and costs more. Sonnet: about 90 seconds instead of 34, and 31 cents a run instead of 12 at API prices. Haiku: about 3 minutes instead of 40 seconds, and 18 cents instead of 1.
 - With Sonnet, a small and clear request gains nothing: send it as it is.
 - The programs are small (about 500 lines) and the person answering the questions was played by an AI.
-- These numbers are from before `/cook` and the memory existed. Nobody has measured those two yet, so there is no number for them.
+- These numbers are from before `/cook` and the memory existed. `/cook` works on real projects, but it has not been compared with a plain request yet, so there is no number for it.
 
 **What it does not do.** A test can be too weak and still pass, so try the result yourself. It tells Claude to ask before it publishes, pays or deletes, but that is an instruction and not a lock: keep real passwords and keys out of the project. Nothing is installed without your OK. [Privacy](docs/privacy.md).
 

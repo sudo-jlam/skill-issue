@@ -1,6 +1,6 @@
 # Interview
 
-Read by setup only. The interview is adaptive: each round is built from the signals and the answers so far, so two users rarely see the same questions.
+Build each round from the signals and the answers so far.
 
 ## Every round
 
@@ -36,4 +36,4 @@ From the answers, never from time alone: new (just starting, vague answers, asks
 
 ## Stop
 
-The interview ends at the first of: the user skipped; every profile section their uses touch has a fact or a stated guess; 4 rounds asked. The frictions picked go to Dislikes and feed the session-tools offer.
+The interview ends at the first of: the user skipped; every profile section their uses touch has a fact or a stated guess; 4 rounds asked.

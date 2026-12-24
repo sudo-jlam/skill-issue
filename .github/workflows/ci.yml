@@ -16,11 +16,13 @@ jobs:
         with:
           node-version: 22
       # Both commands run without an API key or a login (checked with an empty HOME).
-      - run: npm install -g @anthropic-ai/claude-code@2.1.353
+      - run: npm install -g @anthropic-ai/claude-code@2.1.357
       - run: claude plugin validate . --strict
       - run: claude plugin test .
       - run: node --test backend/test-search.ts
       - run: scripts/test-signals.sh
+      # The needs the model chooses from and the catalog hold the same names
+      - run: python3 benchmarks/choice.py --check
       # `/prompt -q` cuts the skill's text at these lines (shaped in hooks/register.tsx), and tests cannot read files
       - run: |
           for l in '## Settings' '## 1. Context' '## 4. Deliver' '- Questions: ${user_config.questions}'; do

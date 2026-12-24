@@ -1,6 +1,6 @@
 # Target: Codex
 
-Notes: `openai.md`, the Codex section. Source: https://learn.chatgpt.com/docs/developer-commands
+Notes: `openai.md`, the Codex section.
 
 Shape: a message typed into Codex in the project. Codex reads the repo itself, so the prompt carries four parts: goal, context (`@file` paths, the error text), constraints, done when.
 

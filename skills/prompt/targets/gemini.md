@@ -1,7 +1,5 @@
 # Target: Google Gemini
 
-Notes: `google.md`. Sources: https://aistudio.google.com/docs/prompting-strategies and the pages the notes list.
-
 Gemini app (a person asking for a result, the default when no code is involved): one message in plain sentences, no XML tags, since the person reads and edits it. Leave the model on Auto and say nothing about it, except for hard work: "pick the strongest model you see and set thinking to High" (a model picked by hand starts at Low). Files: 10 per message; more go in batches in the same chat, then one merged result.
 
 Gemini API, precise and direct:

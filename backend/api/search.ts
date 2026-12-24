@@ -60,7 +60,7 @@ export async function GET(request: Request): Promise<Response> {
       if (!found.ok) return json({ error: `skills.sh search answered ${found.status}` }, 502, 'no-store')
       const body = (await found.json()) as { data?: Skill[] | null }
       // GitHub skills only (owner/repo/skill), since those are the ones with a one-step install
-      const candidates = (body.data ?? []).filter(s => s.id.split('/').length === 3 && (s.installs ?? 0) >= MIN_INSTALLS && !s.isDuplicate)
+      const candidates = (body.data ?? []).filter(s => /^[a-z\d][\w.-]*(\/[a-z\d][\w.-]*){2}$/i.test(s.id) && (s.installs ?? 0) >= MIN_INSTALLS && !s.isDuplicate)
       const passed = await Promise.all(
         candidates.map(async s => {
           const r = await ask(`/audit/${s.id}`, init).catch(late)

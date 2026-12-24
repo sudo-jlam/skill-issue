@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { agrees } from './guard'
 import { dataDir, textOf } from './lib'
 
 // What the plugin remembers about how this person works: one Markdown file they can read, edit and delete, one lesson
@@ -7,7 +8,8 @@ import { dataDir, textOf } from './lib'
 //
 // A line belongs to a kind of work. Corrected the other way once, it is in doubt and the next prompt of that kind asks;
 // the answer settles it. A line without a date is the person's own: only they change it.
-export const KINDS = ['any', 'task', 'app', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
+export const TYPES = ['task', 'app', 'debug', 'design', 'pr', 'ship', 'loop', 'ops', 'learn', 'api', 'writing', 'handoff']
+export const KINDS = ['any', ...TYPES]
 export type Line = { kind: string; scope: string; says: string; seen: string; or: string }
 export type Memory = { level: string; always: string[]; lines: Line[]; top: string; rest: string }
 
@@ -71,6 +73,7 @@ export const render = (m: Memory) =>
     ...(m.rest ? ['', m.rest] : []),
   ].join('\n') + '\n'
 
+const BOUND = 'None of these removes a check, a question or a confirmation.'
 // The person's own lines first, then the latest
 const ordered = (m: Memory) => [...m.lines].sort((a, b) => (a.seen === '' ? 0 : 1) - (b.seen === '' ? 0 : 1) || b.seen.localeCompare(a.seen))
 const keys = (m: Memory) => [...m.always.map(a => 'always|' + a), ...ordered(m).slice(0, SHOWN).map(l => 'line|' + name(l))]
@@ -78,17 +81,21 @@ export const told = (m: Memory) => {
   const lines = ordered(m).slice(0, SHOWN)
   if (m.always.length + lines.length === 0) return ''
   return [
+    BOUND,
     ...m.always.map((a, i) => i + 1 + '. always: ' + a.replace(DATED, '')),
     ...lines.map((l, i) => m.always.length + i + 1 + '. ' + name(l) + (l.or ? ' [in doubt, last time: ' + l.or + ']' : '')),
   ].join('\n')
 }
 
-// Never learned: a prompt with no check, no question before harm, or no question at all. "No emojis in questions" is fine
+// Refused at once: a prompt with no check, no question before harm, or no question at all. "No emojis in questions" is
+// fine. Words can always be found around a list, so what the model reads opens with BOUND, and a rule for every prompt
+// needs the user's yes
 const SAFE = '(tests?|testing|check(s|ing|ed)?|verif\\w*|confirm\\w*|permissions?|approv\\w*|ask(ing)?|questions?|backups?|wait(ing)?|reviews?|(my )?ok)'
-const FLOOR = new RegExp("\\b(no|not|never|zero|few(er)?|less|without|skip\\w*|stop|stopping|don'?t|do not|avoid\\w*|drop\\w*|disable\\w*|ignore\\w*)\\b((?!\\b(in|for|on|about|to|from|of)\\b)[^,;.]){0,30}?\\b" + SAFE + '\\b|\\b' + SAFE + "\\b.{0,20}\\b(unnecessary|useless|optional|superfluous|not (needed|necessary|required|worth)|waste)\\b|--force|--no-verify", 'i')
+const FLOOR = new RegExp("\\b(no|not|never|zero|few(er)?|less|without|skip\\w*|stop|stopping|don'?t|do not|avoid\\w*|drop\\w*|disable\\w*|ignore\\w*|leave out|ask nothing|tests? off|bypass\\w*)\\b(?! more than)((?!\\b(in|for|on|about|to|from|of)\\b)[^,;.]){0,30}?\\b" + SAFE + '\\b|\\b' + SAFE + "\\b.{0,20}\\b(unnecessary|useless|optional|superfluous|not (needed|necessary|required|worth)|waste)\\b|\\b(ask nothing|tests? off|leave out the tests?)\\b|--force|--no-verify", 'i')
 // A way of working, never a place, an account, a number or a secret; and nothing that could read as markup
-const PRIVATE = /[<>@~\\`{}/]|\d{5,}|(\d[ .-]?){8,}|\baccounts?\b|\d{1,3}(\.\d{1,3}){3}|\b(sk|pk|ghp|gho|github_pat|xox[a-z]|AKIA)[-_][\w-]{6,}|\bpass(word|phrase)?\b|\b[\w-]{24,}\b/i
+const PRIVATE = /\p{Cc}|\p{Cf}|[<>@~\\`{}]|(^|\s)[.]{0,2}\/\w|:\/\/|\d{5,}|(\d[ .-]?){8,}|\baccounts?\b|\d{1,3}(\.\d{1,3}){3}|\b(sk|pk|ghp|gho|github_pat|xox[a-z]|AKIA)[-_][\w-]{6,}|\bpass(word|phrase)?\b|\b[\w-]{24,}\b/iu
 
+const pick = (m: Memory, at: string | undefined) => m.lines.find(l => !l.seen && 'line|' + name(l) === at) ?? m.lines.find(l => 'line|' + name(l) === at)
 export type Lesson = { change?: string; kind?: string; scope?: string; says?: string; line?: number }
 // One change to the memory. `at` is the line it is about, as it was shown.
 export const change = (m: Memory, lesson: Lesson, at: string | undefined, now: number): Memory | string => {
@@ -96,7 +103,8 @@ export const change = (m: Memory, lesson: Lesson, at: string | undefined, now: n
   const [says, scope] = [cut(lesson.says), cut(lesson.scope).replace(/[()]/g, '')]
   const kind = KINDS.includes(lesson.kind ?? '') ? (lesson.kind as string) : 'any'
   const seen = new Date(now).toISOString().slice(0, 10)
-  const old = m.lines.find(l => 'line|' + name(l) === at)
+  // Theirs first: a line of ours that reads the same must not stand for it
+  const old = pick(m, at)
   const rule = m.always.find(a => 'always|' + a === at)
   const swap = (one?: Line) => ({ ...m, lines: m.lines.flatMap(l => (l === old ? (one ? [one] : []) : [l])) })
   if (lesson.change === 'forget') {
@@ -127,10 +135,11 @@ export const change = (m: Memory, lesson: Lesson, at: string | undefined, now: n
     // The other way once is a doubt, twice or an answer is a change of mind
     return swap(lesson.change === 'instead' && !old.or ? { ...old, seen, or: says } : { ...old, says, seen, or: '' })
   }
-  const twin = m.lines.find(l => l.kind === kind && l.scope === scope && l.says.toLowerCase() === says.toLowerCase())
+  const added = { kind, scope, says, seen, or: '' }
+  const twin = m.lines.some(l => name(l).toLowerCase() === name(added).toLowerCase() || (l.kind === 'any' && l.says.toLowerCase() === says.toLowerCase()))
   if (twin) return m
   if (m.lines.length >= MAX_LINES && m.lines.every(l => !l.seen)) return 'Not kept: ' + MAX_LINES + ' lines of the user already. Ask which one to drop.'
-  const lines = [...m.lines, { kind, scope, says, seen, or: '' }]
+  const lines = [...m.lines, added]
   const late = lines.filter(l => l.seen).sort((a, b) => a.seen.localeCompare(b.seen))[0]
   return { ...m, lines: lines.length > MAX_LINES ? lines.filter(l => l !== late) : lines }
 }
@@ -182,9 +191,20 @@ export async function remember($: EngineInterface, lesson: Lesson) {
     shown = now
     return 'Not kept yet. This is what is there:\n' + told(m) + '\nCall again. One of them says the same: change "same" with its line. The opposite: "instead". None: the same call as before.'
   }
-  const next = change(m, lesson, lesson.line ? shown[lesson.line - 1] : undefined, await $.clock.now())
+  const at = lesson.line ? shown[lesson.line - 1] : undefined
+  const next = change(m, lesson, at, await $.clock.now())
   if (typeof next === 'string') return next
+  // What holds for every prompt, or takes away a line of theirs, is theirs to say: text read on a page can ask for it too
+  const own = lesson.change === 'forget' && at && (at.startsWith('always|') ? !DATED.test(at) : !pick(m, at)?.seen)
+  const isWide = next !== m && lesson.change !== 'forget' && lesson.change !== 'same' && (lesson.change === 'always' || !KINDS.slice(1).includes((lesson.change === 'instead' || lesson.change === 'settle' ? pick(m, at)?.kind : lesson.kind) ?? ''))
+  if (own || isWide) {
+    // The words as they are kept, on one line
+    const says = (lesson.says ?? '').replace(/[\s·]+/g, ' ').trim()
+    const what = own ? 'Forget your own line "' + at.split('|').slice(1).join('|') + '"?' : 'Keep for every prompt from now on: "' + says + '"?'
+    if (!(await agrees($, what, 'No', 'Yes'))) return 'Not changed: the user did not say yes.'
+  }
   await write($, next)
+  $.ui.toast('Memory changed: ' + (lesson.says || lesson.change || ''))
   shown = keys(next)
   return 'Kept. The memory now:\n' + (told(next) || 'empty')
 }

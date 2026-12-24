@@ -2,9 +2,9 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PromptSubmitInput } from 'claude-code'
 
 import type { Ready } from '../types'
-import { remember } from './cook'
-import { isKnown } from './owners'
-import { absolute, dataDir, quote, shellPath, slug } from './lib'
+import { approve, leave } from './cook'
+import { isId, isKnown } from './owners'
+import { absolute, dataDir, inside, quote, shellPath, slug } from './lib'
 
 const ready = atom({ plugin: 'skill-issue', key: 'ready' } as const, null as Ready | null)
 
@@ -80,10 +80,12 @@ export const parse = (reply: string): Omit<Ready, 'path'> | null => {
     model: pick(flags, /--model ([a-z][\w.-]{1,40})/),
     isPlanMode: /--permission-mode plan\b/.test(flags) || undefined,
     skill: run ? pick(reply.slice(prompt.end), /https:\/\/(?:www\.)?skills\.sh\/([\w.-]+\/[\w.-]+\/[\w.-]+)/) : undefined,
-    plan: plan && planPath && /^~\/\.claude\/plans\/[\w-][\w.-]*\.md$/.test(planPath) ? { path: planPath, text: plan.text } : undefined,
+    plan: plan && planPath && /^~\/\.claude\/plans\/[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.md$/u.test(planPath) ? { path: planPath, text: plan.text } : undefined,
   }
 }
 
+// The version of the skills.sh installer this was checked with
+const SKILLS = '1.12.2'
 type Install = { argv: string[]; plugin?: string; isCommand: boolean }
 // The install command comes from the audited sources, never from the reply: a page the model read could have changed it.
 export const installOf = (skill: string, catalog: string, answers: string[] = []): Install | undefined => {
@@ -94,7 +96,7 @@ export const installOf = (skill: string, catalog: string, answers: string[] = []
     if (command) return { argv: command.split(' '), plugin: pick(command, /^claude plugin install ([\w.-]+)/), isCommand: line.includes('invoke: /command only') }
   }
   // An answer is text of strangers: it only says that the skill exists, and the command is ours
-  if (isKnown(owner) && /^[\w.-]+$/.test(repo + name) && answers.some(a => a.includes('"id":"' + skill + '"'))) return { argv: ['npx', 'skills', 'add', owner + '/' + repo, '--skill', name, '-a', 'claude-code', '-g', '-y'], isCommand: false }
+  if (isKnown(owner) && isId(skill) && answers.some(a => a.includes('"id":"' + skill + '"'))) return { argv: ['npx', 'skills', 'add', owner + '/' + repo, '--skill', name, '-a', 'claude-code', '-g', '-y'], isCommand: false }
   return undefined
 }
 
@@ -176,7 +178,7 @@ export function ended() {
 async function elsewhere($: EngineInterface, where?: string) {
   const folder = (await absolute($, where ?? '~'))?.replace(/\/+$/, '')
   const cwd = await $.session.cwd().catch(() => undefined)
-  return (where !== undefined && where !== '~' && !!folder && !!cwd && !(cwd + '/').startsWith(folder + '/')) || undefined
+  return (where !== undefined && where !== '~' && !!folder && !!cwd && inside(folder, cwd) === undefined) || undefined
 }
 
 export async function offerCook($: EngineInterface, r: Ready) {
@@ -289,7 +291,9 @@ async function install($: EngineInterface, r: Ready) {
   const name = r.skill?.split('/').pop() ?? ''
   if (!how) return $.ui.toast(name + ' is not in the audited list: install it from its page')
   $.ui.toast('Installing ' + name + '…')
-  const run = await $.process.run(how.argv, { timeoutMs: 120_000 }).catch(() => undefined)
+  // Away from the open project: npx would take its own copy of the tool, or its registry, from there
+  const argv = how.argv[0] === 'npx' && how.argv[1] === 'skills' ? ['npx', '-y', 'skills@' + SKILLS, ...how.argv.slice(2)] : how.argv
+  const run = await $.process.run(argv, { timeoutMs: 120_000, cwd: await dataDir($) }).catch(() => undefined)
   if (run?.exitCode !== 0) return $.ui.toast(name + ' did not install')
   const text = withSkill(r.text, name, how)
   await $.fs.write(r.path, text + '\n')
@@ -315,27 +319,25 @@ async function isTyping($: EngineInterface, digit: number) {
   return text !== ''
 }
 
-// The same project with no stop between chapters: its file says so, and its prompt covers all of them
-async function noStops($: EngineInterface, r: Ready): Promise<Ready> {
-  const text = r.cook?.full ?? r.text
-  await $.fs.write(r.path, text + '\n')
-  return { ...r, text, plan: r.plan && { ...r.plan, text: /^stops:.*$/m.test(r.plan.text) ? r.plan.text.replace(/^stops:.*$/m, 'stops: none') : r.plan.text.replace(/^(# .*)$/m, '$1\nstops: none') } }
-}
-
 function cookButtons($: EngineInterface, r: Ready) {
-  const isFirst = r.cook?.chapter === 1
   // A long conversation reads everything again at each step: a big project goes on in a new one
-  const isBig = (r.cook?.chapters ?? 0) >= 4 && !isFirst
+  const isBig = (r.cook?.chapters ?? 0) >= 4 && !!r.cook?.isStarted
   const canRunHere = !r.isElsewhere && !isBig
-  const go = async (press: Press, wanted: Ready) => {
-    if (!(await remember($, wanted))) return
-    await (canRunHere ? here($, wanted, press) : launch($, wanted, press))
-    if (canRunHere) $.ui.toast('Press Enter to start')
+  const go = async (press: Press, how: { noStops?: boolean; isNew?: boolean }) => {
+    const wanted = await approve($, r, !!how.noStops)
+    if (!wanted) return
+    if (canRunHere && !how.isNew) {
+      await here($, wanted, press)
+      $.ui.toast('Press Enter to start')
+    } else {
+      await launch($, wanted, press)
+      await leave($)
+    }
   }
   return [
-    { key: 'here', label: isFirst ? 'Start' : 'Continue', hotkey: '1' as string | undefined, run: async (press: Press) => { if (!(await isTyping($, 1))) await go(press, r) } },
-    ...(r.cook?.full ? [{ key: 'full', label: 'No stops', hotkey: undefined, run: async (press: Press) => go(press, await noStops($, r)) }] : []),
-    ...(canRunHere ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: async (press: Press) => { if (await remember($, r)) await launch($, r, press) } }] : []),
+    { key: 'here', label: r.cook?.isStarted ? 'Continue' : 'Start', hotkey: '1' as string | undefined, run: async (press: Press) => { if (!(await isTyping($, 1))) await go(press, {}) } },
+    ...(r.cook?.hasMore ? [{ key: 'full', label: 'No stops', hotkey: undefined, run: (press: Press) => go(press, { noStops: true }) }] : []),
+    ...(canRunHere ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: (press: Press) => go(press, { isNew: true }) }] : []),
   ]
 }
 

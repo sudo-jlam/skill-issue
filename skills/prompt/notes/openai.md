@@ -1,7 +1,7 @@
 updated: 2026-12-22
 # OpenAI: `gpt-6.3-astra` (hardest work), `gpt-6.2-sol` (everyday), `gpt-6.1-terra` (screens, writing), `gpt-6-luna` (small repeated tasks)
 ## All prompts
-Sources: https://developers.openai.com/api/docs/guides/ + latest-model, latest-model/gpt-6.2-astra, prompt-engineering
+Sources: https://developers.openai.com/api/docs/guides/ + latest-model, latest-model/gpt-6.2-astra, prompt-guidance, prompt-engineering
 - Give the result, how to verify it and which decisions the model may make alone; add steps only when the process matters.
 - Leave out broad formatting, coding-style or design rules, and "be concise" (already the default); keep the conventions, design needs and output format the task relies on.
 - Name the reader and purpose; keep internal notes and irrelevant background out of the text.

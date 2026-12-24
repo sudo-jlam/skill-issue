@@ -1,6 +1,6 @@
 # Loop: multi-step work that runs unattended
 
-Use a loop only when all five hold: a machine check decides done and the agent cannot edit it; the work is many small iterations; the blast radius is bounded (branch, worktree, sandbox); a cap exists (turns, budget, time); a human approves the result (PR, report). Otherwise write a task prompt. The form: a check decides the end, `/goal`; waiting on something, `/loop`; computer off, `/schedule`; a budget in money, `claude -p` with `--max-budget-usd`. Watching or repeating something is a `/loop` or `/schedule` prompt of a few lines: it needs neither the plan file nor the five conditions, only what to look at, what to report and when to stop.
+Use a loop only when all five hold: a machine check decides done and the agent cannot edit it; the work is many small iterations; the blast radius is bounded (branch, worktree, sandbox); a cap exists (turns, budget, time); a human approves the result (PR, report). Otherwise write a task prompt. Watching or repeating something is a `/loop` or `/schedule` prompt of a few lines: it needs neither the plan file nor the five conditions, only what to look at, what to report and when to stop.
 
 The pipeline: plan, fresh context, loop, report. Deliver two things.
 
@@ -20,5 +20,3 @@ The pipeline: plan, fresh context, loop, report. Deliver two things.
 - Time budget.
 - Questions that come up: batch them for the end, or stop and wait.
 - An end action, only when the user asks for one (for example shutting the machine down).
-
-Likely skills, when the session has them: a code-review skill as the review step, test-driven development for steps with tests.

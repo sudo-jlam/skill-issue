@@ -15,7 +15,6 @@ A design prompt carries:
 
 Questions worth asking: a reference; how many variants.
 
-Likely extras: animation and motion-design skills.
 
 ## Grill
 

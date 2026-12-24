@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { inside, slug } from './lib'
 import { blocks, buttons, command, installOf, parse, place, withSkill } from './deliver'
 
 const RUN = '`cd ~/Git/dock && claude -n "Dock fix" --model opus --effort high`'
@@ -68,7 +69,7 @@ test('a herdr tab opens in this session space, right after its tab', () => {
 })
 
 const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr = false, exists = [] as string[] } = {}) => {
-  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], clock: undefined as unknown as ReturnType<typeof mock.clock> }
+  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], from: [] as (string | undefined)[], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], clock: undefined as unknown as ReturnType<typeof mock.clock> }
   w.clock = mock.clock(on, { now: Date.parse('2026-12-22T02:35:00Z') })
   on('session.cwd', () => ({ value: w.cwd }))
   on('prompt.read', () => ({ value: { text: w.box.shift() ?? '', cursor: 0 } }))
@@ -94,6 +95,7 @@ const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr
   on('tool.call', () => ({ result: {} }))
   on('process.run', (_: any, e: any) => {
     w.ran.push(e.argv)
+    w.from.push(e.init?.cwd ?? e.cwd)
     const said = e.argv[2]?.includes('command -v') ? '/bin/claude\n' : e.argv[2]?.includes('HOME') ? '/home/me' : e.argv[2]?.includes('HC_') ? (isHerdr ? 't9' : '') : e.argv[1] === 'ls' ? LISTING : e.argv[2] === 'tab.new' ? '{"tab": "new1"}' : ''
     return { value: { exitCode: 0, stdout: said, stderr: '' } }
   })
@@ -390,4 +392,24 @@ test('the filled prompt runs its one turn at the effort and model it asks for', 
   await $.turn.complete({ turnId: 'u', reason: 'answer', answer: 'ok', durationMs: 0, isAborted: false })
   await step($)
   expect(steps).toEqual(['opus high', 'sonnet low'])
+})
+
+test('an install runs away from the open project, with the installer it was checked with', async ($, on) => {
+  const w = world(on)
+  await run($, w, { reply: REPLY.replaceAll('mattpocock/skills/tdd', 'mattpocock/skills/claude-handoff') })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'install' })
+  await ui.unmount()
+  expect(w.ran.at(-1)?.slice(0, 4)).toEqual(['npx', '-y', 'skills@1.12.2', 'add'])
+  expect(w.from.at(-1)).toBe('/data')
+})
+
+test('the same folder written the Windows way is the same folder', () => {
+  expect(inside('C:/Users/me/app', 'c:\\Users\\me\\app\\tests\\a.py')).toBe('tests/a.py')
+  expect(inside('/a/b/', '/a/b')).toBe('')
+  expect(inside('/a/b', '/a/bc/x')).toBeUndefined()
+})
+
+test('names keep their alphabet and lose their accents', () => {
+  expect([slug('Été à Réunion'), slug('家計簿'), slug('!!')]).toEqual(['ete-a-reunion', '家計簿', 'prompt'])
 })

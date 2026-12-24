@@ -1,7 +1,5 @@
 # Target: claude.ai chat or Project
 
-Notes: `anthropic.md` (sources in targets/claude-code.md).
-
 Shape: a message pasted into claude.ai, or the instructions of a Project.
 
 - Claude there sees only what is attached or pasted: name the files to attach, or include the excerpts.

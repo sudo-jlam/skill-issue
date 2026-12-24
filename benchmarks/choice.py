@@ -5,7 +5,7 @@
   python3 benchmarks/choice.py --set users --runs 2   160 requests by 16 invented people who know nothing of the plugin (about $1.70 a run)
   python3 benchmarks/choice.py --set final            60 requests written before their author saw the catalog (about $0.60)
 
-seen, blind1 and dev were looked at while the rules were written: use them to improve, never to prove. It asks Sonnet
+dev was looked at while the rules were written: use it to improve, never to prove. It asks Sonnet
 the two choices of SKILL.md alone, with the real texts and no plugin loaded: the choice, not a whole run.
 For `users`, three judges who saw only the request and the bare list of skills said what they would hand over. The
 plugin, and each judge, is scored on what the two other judges said.
@@ -100,7 +100,7 @@ def check():
     have = {c[1] for c in catalog}
     wrong = [f'needs.md only: {n}' for n in names if n not in have] + [f'catalog.md only: {n}' for n in sorted(have - set(names))]
     skills = {bare(c[2].split(' · ')[0]) for c in catalog if c[2].startswith('**')}
-    for name in ('seen', 'blind1', 'dev', 'final'):
+    for name in ('dev', 'final'):
         for l in (HERE / 'choice' / f'{name}.jsonl').read_text().splitlines():
             row = json.loads(l)
             wrong += [f"{name} {row['id']}: no skill {a}" for n in row['needs'] for a in n['accept'] if bare(a) not in skills]
@@ -111,7 +111,7 @@ def check():
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--check', action='store_true')
-    p.add_argument('--set', choices=['users', 'final', 'dev', 'seen', 'blind1'], default='final')
+    p.add_argument('--set', choices=['users', 'final', 'dev'], default='final')
     p.add_argument('--runs', type=int, default=1)
     p.add_argument('--model', default='sonnet')
     a = p.parse_args()

@@ -10,11 +10,10 @@ A task prompt carries:
 
 Questions worth asking: which project, when it is not clear; then the user's rules (step 2 of SKILL.md).
 
-Long work with many checkable steps that should run unattended: use the loop type ([loop.md](loop.md)) instead.
+Long work with many checkable steps that should run unattended: use the loop type instead.
 
 New project: the prompt has the AI read the closest examples, interview the user from starting assumptions the prompt lists (who uses it, what the first version does and leaves out) for the interview to confirm or correct, write SPEC.md for the user to approve and stop, ending with the exact message to send next to build from it. SPEC.md names the final check (the running result shown, on a phone-sized screen for anything people open on a phone), so the build session inherits it. This session has its own check, shown before it stops: every feature of the first version in SPEC.md has a pass/fail check.
 
-Likely extras: test-driven development, a throwaway prototype, a review of the plan.
 
 ## Grill
 
@@ -22,5 +21,4 @@ Likely extras: test-driven development, a throwaway prototype, a review of the p
 - Which edge cases matter: empty state, errors, keyboard, small screens?
 - What must not change, even if it looks wrong?
 - Is there an example to copy, in this project or elsewhere?
-- How far does it go: local only, commit, PR, release?
 - What is the time or usage budget?

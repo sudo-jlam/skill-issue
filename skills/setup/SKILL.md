@@ -30,7 +30,7 @@ A command that fails leaves that signal unknown. Done when every signal is known
 
 ## 3. Interview
 
-Follow [interview.md](interview.md): rounds built from the signals and the answers so far, at most 4, each with a skip. Done when interview.md's stop rule holds.
+Follow [interview.md](interview.md) until its stop rule holds.
 
 ## 4. Offer to learn more, optional
 
@@ -65,7 +65,7 @@ The reply above the call gives markdown links to each offered tool's and skill's
 ## 8. Apply
 
 - Session tools picked: follow session-tools.md "Install".
-- Auto-update, on Yes: read `~/.claude/settings.json`, set `autoUpdate: true` on the skill-issue entry of `extraKnownMarketplaces` (add the entry with the `source` from `known_marketplaces.json` when it is missing), write it back, and check it still parses (`jq . ~/.claude/settings.json`). This is the documented per-marketplace switch (code.claude.com/docs/en/settings-reference#extraknownmarketplaces), the same one `/plugin`, Marketplaces turns on.
+- Auto-update, on Yes: read `~/.claude/settings.json`, set `autoUpdate: true` on the skill-issue entry of `extraKnownMarketplaces` (add the entry with the `source` from `known_marketplaces.json` when it is missing), write it back, and check it still parses (`jq . ~/.claude/settings.json`).
 - Starter skills picked: run their install commands.
 
 A plugin install needs `/reload-plugins` typed by the user, or a new session; say so once.

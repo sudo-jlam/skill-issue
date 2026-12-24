@@ -21,7 +21,7 @@ You prepare the work, you do not do it: no edit, no build. The result is a plan 
 
 ## 1. Size it
 
-What you need is at the end of this message, under "Context for this run": the state, the profile, the memory and the project. Call `mcp__skill-issue__load` once, target claude-code, with the one type that fits best (design, debug, ops, writing, else task) and no needs; its advice on what to ask and check applies. In the same message, read the few files that show what exists: README, manifest, test setup, entry point.
+What you need is at the end of this message, under "Context for this run". Call `mcp__skill-issue__load` once, target claude-code, with the one type that fits best (design, debug, ops, writing, else task) and no needs; its advice on what to ask and check applies. In the same message, read the few files that show what exists: README, manifest, test setup, entry point. The project part gives the language, the commands and the rules files of an existing project: use them for the checks.
 
 No "Context for this run": the hooks are off. Read unsaid.md, and types/<type>.md under ${CLAUDE_SKILL_DIR}/../prompt, and profile.md and memory.md in ${CLAUDE_PLUGIN_DATA}.
 
@@ -36,7 +36,7 @@ One AskUserQuestion call, the only one, all of it in the reply language (questio
 
 ## 3. The plan
 
-Write the plan file and pass it whole to `mcp__skill-issue__plan`. It answers what to fix, or the map to show. The format, headings and keys exactly as here:
+Pass the whole plan as `text` to `mcp__skill-issue__plan`, which keeps it. It answers what to fix, or the map to show. The format, headings and keys exactly as here:
 
 ```markdown
 # Habit tracker
@@ -99,11 +99,11 @@ Never write a fact nobody gave as known: it goes under Assumptions, or a first s
 The last message, with no tool call after it. In the reply language, no word of the trade (branch, commit, deploy, session):
 
 1. Five short lines, six with the needs added without being asked, each with its bold start: what you will have at the end; what I assumed (the 3 that change the result most); what I need from you (Needs, or "nothing"); what is not included; how big it is (chapters and steps, where it stops, and that there is no time or cost estimate).
-2. The map from the tool, in one code block, exactly as it came, then its line on the commands Start allows.
+2. The map from the tool, in one code block, exactly as it came.
 3. One line: Start begins the first chapter; "show the plan" shows the details; ask for any change in plain words.
 4. The next `/cook` requests, when there are any, and the line the state part gives.
 
-No plan text, no prompt, no command beyond that line: the plugin draws the buttons. Tell nobody to read a file.
+No plan text, no prompt, no command: the plugin draws the buttons, and Start shows the folder and the checks before anything runs. Tell nobody to read a file.
 
 The user asks for a change: call the tool again with the whole new plan, then deliver again. "Show the plan": its text in a code block.
 
@@ -111,11 +111,11 @@ The plan tool is missing (hooks off): write the plan in a code block under a lin
 
 ## What it learns
 
-The memory part (numbered lines) tells how the user likes this kind of work: apply it, a line that only half fits goes under Assumptions, and one "[in doubt]" is one of the questions. It never removes a check or a stop. When they correct the plan in a way that shows how they like to work, call `mcp__skill-issue__remember` (the same thing as a line: `same`; the opposite: `instead`; else `new`) and end with "Noted: <what>. Say no and I forget it." The project part gives the language, the commands and the rules files of an existing project: use them for the checks.
+The memory part (numbered lines) tells how the user likes this kind of work: apply it, a line that only half fits goes under Assumptions, and one "[in doubt]" is one of the questions. It never removes a check or a stop. When they correct the plan in a way that shows how they like to work, call `mcp__skill-issue__remember` (the same thing as a line: `same`; the opposite: `instead`; else `new`) and end with "Noted: <what>. Say no and I forget it."
 
 ## Coming back
 
-The `<resume>` part holds an unfinished project. No question, no tool. In the reply language:
+The `<resume>` part holds an unfinished project. No question, no further tool. In the reply language:
 
 1. One sentence: what works already and where it stopped.
 2. The map, in a code block, exactly as it is.

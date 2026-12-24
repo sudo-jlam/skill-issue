@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-24
 
 ### Added
 
@@ -16,28 +16,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Property tests for rules that must always hold, such as money that adds up: hundreds of made-up cases next to a few examples. `/prompt` asks for them too.
 - A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again at the end of the chapter. Nobody there means no.
 - A notification and a short sound when a chapter is ready or `/cook` needs you.
-- Not benchmarked yet.
+- `/cook` as a whole is not benchmarked against a plain request yet.
+- Start shows the folder and every command it will let run, and asks. A plan changed later shows what is new.
 - `/prompt -q <request>` (or `--quick`) writes a short prompt with no questions. A rule only you know is not guessed: the prompt has the AI that runs it ask you before it edits. Not benchmarked yet.
 - `/prompt --full <request>` always asks its questions, even when the request looks complete. Either flag counts only as the first word, and wins over the Questions setting for that run.
 - What you want and do not say: `/prompt` and `/cook` add the 2 or 3 needs that come with the kind of project, each with a check. A desktop widget that does not drain the battery, a site that reads well on a phone, an account that sees only its own data. The reply says what was added, so you can refuse it.
-- One memory you can read and edit, `memory.md`: your rules, and how you like each kind of work. Do the opposite of a line and it asks once which one you want. It refuses to keep a line that drops a test, a question or a confirmation. It replaces `learned.md`, whose level and rules move over by themselves.
-- `/cook` has a fresh Claude try to break the chapters where a hidden mistake would cost you (money, accounts, your data), those no command tested, and the end of a long project. It must show a command that fails.
+- One memory you can read and edit, `memory.md`: your rules, and how you like each kind of work. Do the opposite of a line and it asks once which one you want. No line removes a test, a question or a confirmation, and a rule for every prompt needs your yes. It replaces `learned.md`, whose level and rules move over by themselves.
+- `/cook` has a fresh Claude try to break the chapters where a hidden mistake would cost you (money, accounts, your data), those no command tested, and the end of a long project. It must show a command that fails. On copies with a planted fault their own tests miss, it finds 9 of 10, for about $0.14 and a minute each ([docs/evals.md](docs/evals.md#the-reviewer-of-cook)).
 - From 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
-- `benchmarks/choice.py`: 460 labelled requests that measure which skill is chosen.
+- `benchmarks/choice.py`: 320 labelled requests that measure which skill is chosen.
 - Prompts for a project use its own test, lint and build commands, and its rules files.
 - `/prompt` finds the tool behind the words: "until everything passes" gets `/goal`, "tell me when it is deployed" gets `/loop`, "every Monday" gets `/schedule`, and the reply says which words called for it. When the words only hint at it, the tool is offered in one line and the prompt stays a normal one. Not benchmarked yet.
 - Benchmark arm `skill-issue-quick`, run with `benchmarks/vague.py --arms skill-issue-quick`.
 
 ### Changed
 
-- Skills are chosen by what you want to end up with, not by the kind of request: `/prompt` compares it with 39 needs, reads only the skills of the ones that hold, and "none" is a normal answer. On 160 requests by invented people who know nothing of the plugin, it names a skill the judges want 93% of the time, from 64% in 0.9.1 ([docs/evals.md](docs/evals.md#choosing-a-skill)). Whether the skill then makes the work better is not shown yet.
+- Skills are chosen by what you want to end up with, not by the kind of request: `/prompt` compares it with 39 needs, reads only the skills of the ones that hold, and "none" is a normal answer. On 160 requests by invented people who know nothing of the plugin, it names a skill the judges want 88% of the time, from 63% in 0.9.1 ([docs/evals.md](docs/evals.md#choosing-a-skill)). Whether the skill then makes the work better is not shown yet.
 - The catalog says for each skill of a crowded need which case it fits, and gives a method for servers, mobile apps, databases, containers and data analysis, where no skill qualifies.
-- About 20% fewer tokens in the text `/cook` reads first, and no sources of the notes in what the model reads.
+- The links to the sources of the notes stay out of what the model reads.
 - Claude Code 2.1.336 or later.
 
 ### Security
 
 - Skills found on skills.sh count only from authors on a reviewed list. In December 2026 thousands of fake skills were published there, some with every audit passed. Update from 0.9.1 for this.
+- Install runs outside the open project, with a fixed version of the skills.sh installer: a project could hold its own copy of it.
 - The Install button trusts the catalog shipped with the plugin and answers less than a day old, no longer a copy a model refreshed from the web.
 - The name of a prompt is always quoted in the command that opens a new session, and can no longer become an option of `claude`.
 - "Plan file:" in a reply can only write in `~/.claude/plans/`.

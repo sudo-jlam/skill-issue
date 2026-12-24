@@ -11,7 +11,7 @@ Used when the user wants to /clear and continue, or move the work to another too
 
 Leave out secrets, tokens and personal data the next step does not need.
 
-When a handoff skill is installed (catalog, "continuing work in a fresh session"), the prompt uses it for the handoff part, also when the request mixes handoff with other work (ship, save): the prompt does the other work first, then runs that skill's slash command as its last step, with the focus of the next session as its argument. When the skill saves to a temporary folder, the prompt also copies the document to a lasting place, since /tmp is cleared on reboot.
+When a handoff skill is installed (catalog, "continuing work in a fresh session"), the prompt uses it for the handoff part, also when the request mixes handoff with other work (ship, save): the prompt does the other work first, then runs that skill's slash command as its last step, with the focus of the next session as its argument. When the skill saves to a temporary folder, the prompt also copies the document to a lasting place.
 
 ## Grill
 

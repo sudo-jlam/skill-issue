@@ -50,7 +50,11 @@ For a rule that must always hold, such as "the parts add up to the total", a ste
 
 A chapter where a hidden mistake would cost you (money, accounts, your data), one that no command tested, and the end of a project of 3 chapters or more get a review: a new Claude, which has not seen the work being done, tries to break it. It must show a command that fails; a remark alone counts for nothing. One review, one repair.
 
-The commands are the ones listed when you pressed Start. When the plan file changes afterwards, Continue shows you what is new and asks before it can run.
+In auto mode Claude Code lets only Claude run commands. Claude then runs the approved check, word for word, and the plugin reads the answer of the engine itself. The plan file belongs to the plugin: Claude hands it what it learned and does not edit it.
+
+Start shows you the folder and every command the checks will run, and asks. When the plan changes afterwards, by you or by Claude, Continue shows what is new and asks again. What is done stays done.
+
+A step that waits for something of yours, such as a key, is blocked, not finished: `/cook` finds it again and goes on with it. From 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
 
 What it does not do: a check can still be too weak and pass, so try the result. New cases can be added to a test that already passed; changing, removing or skipping what is in it needs your yes. That covers files whose name or folder says test or spec and the files that set up the tests, once they are committed in a git project. The rules "ask before you publish, pay or delete" are instructions to Claude, not a lock: keep real keys out of the project. An audit writes a report and changes nothing; the fixes are the next `/cook`.
 
@@ -86,8 +90,9 @@ One local file, `memory.md`, holds your level and what you said about how you li
 - Said for good ("always", "never", "from now on"), it becomes a rule for every prompt.
 - Said about a kind of work ("shorter", "no TypeScript"), it is kept for that kind of work.
 - Do the opposite later, and the line is in doubt: the next prompt of that kind asks you once, and your answer stays.
-- It learns only from what you type. Silence teaches it nothing, and it refuses to keep a line that drops a test, a question or a confirmation.
-- One line tells you what was kept; say no and it is forgotten.
+- It learns only from what you type. Silence teaches it nothing, and it is told that no line removes a test, a question or a confirmation; most such lines are refused at once.
+- One line tells you what was kept; say no and it is forgotten. A rule for every prompt, or forgetting a line of yours, needs your yes first.
+- A line it wrote goes when you did no such work for a year, or when 30 newer ones have come.
 - A correction about the content of one prompt changes only that prompt.
 - When you start out, each prompt comes with one tip; as your level goes up, prompts get shorter and the extras more advanced. Setup sets the level, and you can change it any time.
 
