@@ -472,7 +472,7 @@ def report(path, blind):
     med = lambda rs, k: statistics.median(r[k] for r in rs)
     if whole:
         boot = [{a: score(a, lambda rs: rng.choices(rs, k=len(rs))) for a in arms} for _ in range(3000)]
-        print(f"{len(runs)} runs, {len(whole)} tasks, builds " + f"${sum(r['usd'] + r.get('start_usd', 0) for r in runs):.2f}, grading ${sum(r['grade_usd'] for r in runs):.2f}, judging ${sum(p['usd'] for p in pairs):.2f}\n")
+        print(f"{len(runs)} runs, {len(whole)} tasks, builds " + f"${sum(max(r['usd'], r.get('start_usd', 0)) for r in runs):.2f}, grading ${sum(r['grade_usd'] for r in runs):.2f}, judging ${sum(p['usd'] for p in pairs):.2f}\n")
         print("| Arm | Runs | Checks passed | 95% interval | Questions | Time, questions | Time, build | USD, questions | USD, build | Did not start | Errors |\n|" + "---|" * 11)
         for a in arms:
             rs = [r for t in whole for r in cell[t, a]]
