@@ -553,7 +553,7 @@ export const register: Register = (on, options) => {
     filling?.cancel()
     await update($, bar, () => null)
     const isRun = running()
-    const reply = ended()
+    const reply = ended(isPending() || isWaiting())
     if (e.reason === 'answer' && (isPending() || (!isRun && !reply))) {
       const dishReady = await (isPending() || isWaiting() ? served($) : chapterOver($)).catch(() => undefined)
       if (dishReady) await offerCook($, dishReady).catch(() => {})

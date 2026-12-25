@@ -175,10 +175,11 @@ export function stepped(text: string) {
   if (all.length > 0 && (isOurs || (isFollowing && (runLine(text, all) || (!wasCode && /^\s*(`{3}|~{3})/.test(text)))))) answer = text
 }
 
-export function ended() {
+// hasPlan: a plan of /cook is on offer, so the talk is still about it
+export function ended(hasPlan = false) {
   boost = undefined
-  isAfter = isOurs || (isFollowing && answer !== '')
-  if (isFollowing && answer) before = carried
+  isAfter = isOurs || (isFollowing && (answer !== '' || hasPlan))
+  if (isFollowing && (answer || hasPlan)) before = carried
   isOurs = false
   isFollowing = false
   return isAfter ? answer : ''

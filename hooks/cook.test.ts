@@ -125,12 +125,12 @@ test('adding cases to a test is free, weakening one is not', () => {
 
 let clock: ReturnType<typeof mock.clock>
 const world = (on: any, answer: () => any = () => ({ result: {}, text: 'ok' })) => {
-  const w = { files: new Map<string, string>(), store: new Map<string, any>(), filled: [] as string[], ran: [] as string[], opened: [] as any[], bash: { result: {}, text: 'ok' } as any, isShut: false, changed: '', isGitDown: false, says: 'Yes, go on', asked: [] as string[], called: [] as string[], cwd: '/home/me/habits', answer, shipped: undefined as ((path: string) => string | undefined) | undefined }
+  const w = { files: new Map<string, string>(), store: new Map<string, any>(), filled: [] as string[], ran: [] as string[], opened: [] as any[], bash: { result: {}, text: 'ok' } as any, isShut: false, changed: '', isGitDown: false, says: 'Yes, go on', asked: [] as string[], called: [] as string[], cwd: '/home/me/habits', answer, shipped: undefined as ((path: string) => string | undefined) | undefined, rows: [] as object[], loaded: [] as any[] }
   clock = mock.clock(on, { now: Date.parse('2026-12-23T20:00:00Z') })
   on('session.cwd', () => ({ value: w.cwd }))
   on('session.id', () => ({ value: 's' }))
-  on('session.messages', () => ({ value: [] }))
-  on('session.load', () => ({ skip: 'test' }))
+  on('session.messages', () => ({ value: w.rows }))
+  on('session.load', (_: any, e: any) => (w.loaded.push(e), { skip: 'test' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
   on('env.get', (_: any, e: any) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }))
   on('process.run', (_: any, e: any) => ({ value: { exitCode: w.isGitDown && e.argv[0] === 'git' ? 128 : 0, stdout: e.argv.includes('rev-parse') ? 'abc1234\n' : e.argv.includes('ls-tree') ? w.changed.split('\n').filter(Boolean).map(f => '100644 blob aaa\t' + f + '\0').join('') : e.argv.includes('show') ? 'assert add(1) == 1\n' : '', stderr: '' } }))
@@ -542,6 +542,26 @@ test('in one go nobody is asked in the middle: a changed test needs a decision t
   await check($, { decision: 'tests/test_add.py: a day counts from 3 am, the reviewer found it' } as any)
   expect((await write()).deny).toBeUndefined()
   expect(w.asked.length).toBe(asked)
+})
+
+test('Start takes out the whole talk before it: the questions, the first map and every change', async ($, on) => {
+  const w = world(on)
+  const row = (text: string) => ({ role: 'user', text, toolUses: [], handle: text })
+  w.rows = [row('hi')]
+  await type($)
+  await cook($, 'a habit tracker')
+  await plan($)
+  w.rows = [...w.rows, row('cook'), row('map of 4 steps')]
+  await over($)
+  await type($, 'without the web address')
+  await plan($, PLAN.replace('Habit tracker', 'Habits'))
+  w.rows = [...w.rows, row('without'), row('map of 3 steps')]
+  await over($)
+  await type($, 'show the plan')
+  w.rows = [...w.rows, row('show'), row('the plan')]
+  await over($)
+  await press($, 'here')
+  expect(w.loaded.map(e => e.messages.length)).toEqual([1])
 })
 
 test('stops between chapters are a choice', async ($, on) => {
