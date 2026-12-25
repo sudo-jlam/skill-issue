@@ -69,7 +69,7 @@ test('a herdr tab opens in this session space, right after its tab', () => {
 })
 
 const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr = false, exists = [] as string[] } = {}) => {
-  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], from: [] as (string | undefined)[], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], isShut: false, clock: undefined as unknown as ReturnType<typeof mock.clock> }
+  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], from: [] as (string | undefined)[], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], toasts: [] as string[], isStuck: false, isShut: false, clock: undefined as unknown as ReturnType<typeof mock.clock> }
   w.clock = mock.clock(on, { now: Date.parse('2026-12-22T02:35:00Z') })
   on('session.cwd', () => ({ value: w.cwd }))
   on('prompt.read', () => ({ value: { text: w.box.shift() ?? '', cursor: 0 } }))
@@ -93,9 +93,9 @@ const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
   on('skill.prompt', (_: any, e: any) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
-  on('prompt.fill', (_: any, e: any) => (w.filled.push(e.text), { isFilled: true }))
-  on('ui.copy', (_: any, e: any) => (w.copied.push(e.surface + ':' + e.text), { value: { isCopied: true } }))
-  on('ui.toast', () => ({ value: undefined }))
+  on('prompt.fill', (_: any, e: any) => (w.filled.push(e.text), { isFilled: !w.isStuck }))
+  on('ui.copy', (_: any, e: any) => (w.copied.push(e.surface + ':' + e.text), { value: { isCopied: !w.isStuck } }))
+  on('ui.toast', (_: any, e: any) => (w.toasts.push(e.text), { value: undefined }))
   on('tool.call', () => ({ result: {} }))
   on('process.run', (_: any, e: any) => {
     w.ran.push(e.argv)
@@ -176,7 +176,7 @@ test('Here leaves the conversation alone when the turn held other work or anothe
   // Looking around is no work, and neither is looking for a tool
   w.rows = OLD
   const around = async () => {
-    for (const command of ['cd ~/app && git status --short; ls -la | head -20 2>/dev/null', "command -v gh node npm; gh auth status 2>&1 | grep -E 'Logged in|not logged' ; node -v"]) await $.tool.call({ tool: 'Bash', command } as any)
+    for (const command of ['cd ~/app && git status --short; ls -la | head -20 2>/dev/null', "command -v gh node npm; gh auth status 2>&1 | grep -E 'Logged in|not logged' ; node -v", "sed -n '1,40p' src/a.ts"]) await $.tool.call({ tool: 'Bash', command } as any)
     for (const tool of ['searchTools', 'describeTool', 'Poll']) await $.tool.call({ tool, query: 'x' } as any)
   }
   await run($, w, { during: around as any })
@@ -454,4 +454,66 @@ test('the same folder written the Windows way is the same folder', () => {
 
 test('names keep their alphabet and lose their accents', () => {
   expect([slug('Été à Réunion'), slug('家計簿'), slug('!!')]).toEqual(['ete-a-reunion', '家計簿', 'prompt'])
+})
+
+// Found by the second review, 2026-12-25
+for (const command of [
+  'cd site & npm run migrate',
+  'ls -la & rm -rf build',
+  'sort -o words.txt words.txt',
+  'sort -u names.txt -o names.txt',
+  'sed -n -i s/a/b/p config.ini',
+  "sed -n 's/a/b/w out.txt' in.txt",
+  'git diff --output=changes.patch',
+  'git log -1 --output=last.txt',
+  'uniq names.txt unique.txt',
+  'find . -name x -fls out.txt',
+  'tree -o map.txt',
+  'cat <(npm run migrate)',
+  "ls # what's here\nnpm run migrate # it's needed",
+  'echo \\"; npm run migrate; echo \\" "x"',
+  'deploy.sh -v',
+  'pytest -v',
+  'git show HEAD:a.txt | sort -o b.txt',
+])
+  test(JSON.stringify(command) + ' is work: it stays in the conversation', async ($, on) => {
+    const w = world(on, { rows: OLD })
+    await run($, w, { during: async () => void (await $.tool.call({ tool: 'Bash', command } as any)) })
+    await press($, w, 'here')
+    expect(w.loaded).toEqual([])
+  })
+
+test('a scheduled prompt leaves the buttons of /prompt', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  await $.prompt.submit({ text: 'check the deploy', wait: false, origin: { kind: 'scheduled-trigger' } } as any)
+  await $.turn.complete({ turnId: 'u', reason: 'answer', answer: 'ok', durationMs: 0, isAborted: false })
+  expect(await has($, 'copy')).toBe(true)
+})
+
+test('Improve that cannot start leaves its buttons', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  w.commands = { push: () => { throw new Error('busy') } } as any
+  await press($, w, 'improve').catch(() => {})
+  expect(await has($, 'improve')).toBe(true)
+})
+test('filled, then a scheduled prompt runs first: the prompt keeps its effort', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  await press($, w, 'here')
+  steps = []
+  await $.prompt.submit({ text: 'check the deploy', wait: false, origin: { kind: 'scheduled-trigger' } } as any)
+  await $.turn.complete({ turnId: 'u', reason: 'answer', answer: 'ok', durationMs: 0, isAborted: false })
+  await $.prompt.submit({ text: TEXT, wait: false, origin: { kind: 'composer' } } as any)
+  await step($)
+  expect(steps).toEqual(['opus high'])
+})
+
+test('a box that cannot be filled and a clipboard that refuses: the prompt stays where the toast says', async ($, on) => {
+  const w = world(on, { rows: OLD })
+  await run($, w)
+  w.isStuck = true
+  await press($, w, 'here')
+  expect({ toast: w.toasts.at(-1), cut: w.loaded.length, buttons: await has($, 'copy') }).toEqual({ toast: 'Not copied: select the text above', cut: 0, buttons: true })
 })

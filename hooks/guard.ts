@@ -168,7 +168,7 @@ async function changedTests($: EngineInterface, folder: string, commit: string) 
 }
 
 // Before the passed checks run again. The answer: none changed, the user agreed, or why the work stops
-export async function review($: EngineInterface, folder: string, commits: string[], why: string[] = []): Promise<{ isAgreed: boolean; stop?: string }> {
+export async function review($: EngineInterface, folder: string, commits: string[], why: string[] = []): Promise<{ isAgreed: boolean; stop?: string; agreed?: string[] }> {
   const found = await Promise.all(commits.map(c => changedTests($, folder, c)))
   const open = [...new Set(found.flatMap(f => f ?? []))]
   if (found.includes(undefined)) {
@@ -177,10 +177,10 @@ export async function review($: EngineInterface, folder: string, commits: string
   }
   // A change agreed to in this session becomes what the next one compares with
   if (open.length === 0) return { isAgreed: allowed.size > 0 }
-  if (!(await agrees($, 'These tests changed after they had passed. Keep the changes?\n' + open.slice(0, 8).map(f => '- ' + (why.find(d => d.startsWith(f + ':')) ?? f)).join('\n'))))
+  if (!(await agrees($, 'These tests changed after they had passed. Keep the changes?\n' + open.map(f => '- ' + ([...new Set(why.filter(d => d.startsWith(f + ':')))].join('\n  ') || f)).join('\n'))))
     return { isAgreed: false, stop: 'STOPPED: the user did not agree to these changed tests: ' + open.slice(0, 20).join(', ') + '. Put them back as they were when they passed (git), repair the code, then call "all" again.' }
   for (const f of open) allowed.set(f, await $.fs.read(folder + '/' + f).catch(() => ''))
-  return { isAgreed: true }
+  return { isAgreed: true, agreed: open }
 }
 
 // Tests on the disk that no commit holds yet: nothing protects them

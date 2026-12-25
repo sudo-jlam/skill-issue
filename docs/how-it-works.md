@@ -39,7 +39,7 @@ What it knows about each kind of work is in [skills/cook/craft/](../skills/cook/
 3. **Look at the map.** A few short lines (what you get, how it looks, what it assumed, what it needs from you, what is left out, how big it is), then the whole work as a tree. Say what you want changed, or "show the plan" for the details.
 4. **Press Start, say yes to the checks, then Enter.** It works on a branch, one step at a time, to the end. The line above the input box has one dot per step, and Map opens the whole project, in columns or as a tree. A notification and a short sound tell you when it needs you.
 5. **Try it.** You get the way to open it, three things to try and a screenshot. "Stop after each chapter" lets you try each part before the next one.
-6. **Closed it? Type `/cook`.** It shows where you were and the next small step. `/cook <name>` opens another unfinished project.
+6. **Closed it? Type `/cook`.** It shows where you were and the next small step. `/cook <name>` opens another unfinished project. A plan you never started is kept too, until five newer ones.
 
 | Mark | Meaning |
 |---|---|
@@ -55,7 +55,7 @@ When everything is built, a new Claude, which has not seen the work being done, 
 
 In auto mode Claude Code lets only Claude run commands. Claude then runs the approved check, word for word, and the plugin reads the answer of the engine itself. The plan file belongs to the plugin: Claude hands it what it learned and does not edit it.
 
-Start shows you the folder and every command the checks will run, and asks. When the plan changes afterwards, by you or by Claude, Continue shows what is new and asks again. What is done stays done.
+Start shows you the folder and every command the checks will run, and asks. When the plan changes afterwards, by you or by Claude, Continue shows what is new and asks again. What is done stays done. If you change a check in the plan file while Claude works, that step does not run and waits for your yes.
 
 A step that waits for something of yours, such as a key, is blocked, not finished: `/cook` finds it again and goes on with it. In a project with stops, from 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
 

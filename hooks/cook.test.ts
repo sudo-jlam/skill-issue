@@ -1291,3 +1291,319 @@ test('what a test run writes is no test', () => {
   for (const f of ['test-results/.last-run.json', 'test-results/app-chromium/error-context.md', 'playwright-report/index.html', '.vitest/results.json']) expect([f, isTest(f)]).toEqual([f, false])
   expect(isTest('tests/results.spec.ts')).toBe(true)
 })
+
+// Found by the second review, 2026-12-25
+const label = async ($: any, key = 'here') => {
+  const ui = await $.ui.mount(BAND)
+  const b = await ui.find({ key })
+  const all = JSON.stringify(await ui.find({ type: 'Text', text: /Chapter|Ready|Finished|All steps/ }) ?? '')
+  await ui.unmount()
+  return b ? JSON.stringify((b as any).props?.label ?? 'button') + ' ' + all.slice(0, 200) : 'no button ' + all.slice(0, 200)
+}
+
+test('/cook alone while an unstarted plan waits brings it back', async ($, on) => {
+  const w = world(on)
+  await talk($, w)
+  expect(await label($)).toContain('Start')
+  await type($, '/skill-issue:cook')
+  const { text } = await cook($, '')
+  await over($)
+  expect([text.includes('<resume>'), (await label($)).split(' ')[0]]).toEqual([true, '"Start"'])
+})
+
+test('a second idea does not throw the first unstarted plan away', async ($, on) => {
+  const w = world(on)
+  await talk($, w)
+  await type($, '/skill-issue:cook')
+  await cook($, 'a shop')
+  await plan($, PLAN.replace('# Habit tracker', '# Shop'))
+  await over($)
+  await type($, '/skill-issue:cook Habit tracker')
+  expect((await cook($, 'Habit tracker')).text).toContain('<resume>')
+})
+
+test('/cook, then "go on" typed in place of the button: the end is announced and Continue is gone', async ($, on) => {
+  const w = world(on)
+  await type($)
+  await cook($, 'a habit tracker')
+  await plan($, PLAN.replace('stops: chapter', 'stops: none').replace('| ask: Which one?', '| look: a look'))
+  await over($)
+  await press($, 'launch')
+  await type($, '/skill-issue:cook')
+  await cook($, '')
+  await over($)
+  await type($, 'yes, go on')
+  await $.tool.call({ tool: 'Read', file_path: FILE })
+  await check($, { step: '1.1' })
+  await check($, { step: '1.2', note: 'fine' })
+  await check($, { step: '2.1', note: 'fine' })
+  await check($, { step: '2.2' })
+  expect(await check($, { step: 'all' })).toContain('nothing left')
+  await over($)
+  expect([w.called.at(-1), await label($)]).toEqual(['Served. Everything on the map is done.', expect.stringContaining('no button')])
+})
+
+test('the question names every changed test that the yes covers', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  const files = Array.from({ length: 12 }, (_, i) => 'tests/test_' + String.fromCharCode(97 + i) + '.py')
+  w.changed = files.join('\n')
+  w.says = 'Yes, allow it'
+  expect(await check($, { step: 'all' })).toContain('PASS 1.1')
+  expect(files.filter(f => !w.asked.at(-1)?.includes(f))).toEqual([])
+})
+
+const goOnce = async ($: any, w: any) => {
+  await type($)
+  await cook($, 'a habit tracker')
+  await plan($, PLAN.replace('stops: chapter', 'stops: none'))
+  await over($)
+  await press($, 'here')
+  await type($, w.filled.at(-1))
+  await $.tool.call({ tool: 'Read', file_path: FILE })
+}
+test('the user sees every reason given for one changed test', async ($, on) => {
+  const w = world(on)
+  await goOnce($, w)
+  w.files.set('/home/me/habits/tests/test_add.py', 'assert add(1) == 1\n')
+  await check($, { step: '1.1' })
+  await check($, { decision: 'tests/test_add.py: the money check is dropped' } as any)
+  await check($, { decision: 'tests/test_add.py: a typo in a comment' } as any)
+  w.files.set('/home/me/habits/tests/test_add.py', 'pass\n')
+  w.changed = 'tests/test_add.py'
+  w.says = 'Yes, allow it'
+  await check($, { step: 'all' })
+  expect(w.asked.at(-1)).toContain('the money check is dropped')
+})
+test('plan file closed: the reason shown is the last one', async ($, on) => {
+  const w = world(on)
+  await goOnce($, w)
+  w.files.set('/home/me/habits/tests/test_add.py', 'assert add(1) == 1\n')
+  await check($, { step: '1.1' })
+  w.isShut = true
+  await check($, { decision: 'tests/test_add.py: a typo in a comment' } as any)
+  await check($, { decision: 'tests/test_add.py: the money check is dropped' } as any)
+  w.files.set('/home/me/habits/tests/test_add.py', 'pass\n')
+  w.changed = 'tests/test_add.py'
+  w.says = 'Yes, allow it'
+  await check($, { step: 'all' })
+  expect(w.asked.at(-1)).toContain('the money check is dropped')
+})
+test('a reason given and settled once does not open the test again', async ($, on) => {
+  const w = world(on)
+  await goOnce($, w)
+  const file = '/home/me/habits/tests/test_add.py'
+  w.files.set(file, 'assert add(1) == 1\n')
+  await check($, { step: '1.1' })
+  await check($, { decision: 'tests/test_add.py: a day counts from 3 am' } as any)
+  const write = (content: string) => $.tool.call({ tool: 'Write', file_path: file, content })
+  expect((await write('assert add(1) == 3\n')).deny).toBeUndefined()
+  w.files.set(file, 'assert add(1) == 3\n')
+  w.changed = 'tests/test_add.py'
+  w.says = 'Yes, allow it'
+  expect(await check($, { step: 'all' })).toContain('PASS 1.1')
+  // later, another change for another reason: nobody gave one
+  expect((await write('assert True\n')).deny ?? 'let through').toContain('decision')
+})
+
+test('tests the user refused: the line does not say Finished', async ($, on) => {
+  const w = world(on)
+  await goOnce($, w)
+  await check($, { step: '1.1' })
+  await check($, { step: '1.2', note: 'fine' })
+  await type($, 'blue')
+  await check($, { step: '2.1', note: 'fine' })
+  await check($, { step: '2.2' })
+  w.changed = 'tests/test_add.py'
+  w.says = 'No, keep the tests'
+  expect(await check($, { step: 'all' })).toContain('STOPPED')
+  await over($)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: false } })
+  const said = await ui.find({ type: 'Text', text: /Finished/ })
+  await ui.unmount()
+  expect(said).toBeUndefined()
+})
+
+test('the plan file could not be written, a message in between: the plan is not lost', async ($, on) => {
+  const w = world(on)
+  await talk($, w)
+  w.noPlan = true
+  await press($, 'here')
+  w.noPlan = false
+  await type($, 'why?')
+  await over($)
+  const button = (await label($)).split(' ')[0]
+  await type($, '/skill-issue:cook')
+  const { text } = await cook($, '')
+  expect({ button, isBack: text.includes('<resume>') }).toEqual({ button: '"Start"', isBack: true })
+})
+test('a CHANGED plan whose file could not be written, a message in between: the new version still starts', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await type($)
+  await cook($, '')
+  await plan($, PLAN.replace('Reload keeps it', 'Reload keeps everything').replace('| check: npm test', '| check: npm run all'))
+  await over($)
+  w.noPlan = true
+  await press($, 'launch')
+  w.noPlan = false
+  await type($, 'why?')
+  await over($)
+  await type($, '/skill-issue:cook')
+  await cook($, '')
+  await over($)
+  await press($, 'launch')
+  expect(w.files.get(FILE)).toContain('Reload keeps everything')
+})
+
+test('a decision written in the plan survives a changed plan', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { decision: 'SQLite, since it is one file' } as any)
+  await type($)
+  await cook($, '')
+  await plan($, PLAN.replace('Reload keeps it', 'Reload keeps everything'))
+  await over($)
+  await press($, 'launch')
+  expect(w.files.get(FILE)).toContain('SQLite, since it is one file')
+})
+
+test('typing /cook to come back is no answer to an ask step', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await check($, { step: '1.2', note: 'fine' })
+  await over($)
+  await type($, '/skill-issue:cook')
+  await cook($, '')
+  await over($)
+  await press($, 'here')
+  await type($, w.filled.at(-1))
+  await $.tool.call({ tool: 'Read', file_path: FILE })
+  expect(await check($, { step: '2.1', note: 'version B, invented' })).toContain('NOT YET')
+})
+
+test('a check changed by the user by hand is not put back: the step waits for a yes and never runs', async ($, on) => {
+  const w = world(on)
+  await started($)
+  w.files.set(FILE, (w.files.get(FILE) ?? '').replace('npm run smoke', 'npm run smoke -- --phone'))
+  expect(await check($, { step: '1.1' })).toContain('Not yours: the user edited the plan, so leave it')
+  expect(await check($, { step: '1.1', blocked: 'the user changed it' })).toContain('BLOCKED 1.1')
+  expect(w.ran.filter(c => c.includes('smoke'))).toEqual([])
+  expect(w.files.get(FILE)).toContain('- [!] The app opens | check: npm run smoke -- --phone')
+})
+test('a screenshot step seen again after "all": the end is still announced', async ($, on) => {
+  const w = world(on)
+  await goOnce($, w)
+  await check($, { step: '1.1' })
+  await type($, 'blue')
+  await check($, { step: '2.1', note: 'fine' })
+  await check($, { step: '2.2' })
+  await check($, { step: '1.2', note: 'fine' })
+  await check($, { step: 'all' })
+  await clock.advance(1000)
+  await check($, { step: '1.2', note: 'fine', shot: '/p/1.png' })
+  await over($)
+  expect(w.called.length).toBe(1)
+})
+
+test('a word typed while Start asks, then sent: the plan is not lost', async ($, on) => {
+  const w = world(on)
+  await talk($, w)
+  // written while the question of Start is open
+  let asked = 0
+  w.asked = { push: () => (asked++, (w.draft = 'also add a')) } as any
+  await press($, 'here')
+  const state = [asked, w.filled.length, w.files.has(FILE)]
+  w.draft = ''
+  await type($, 'also add a dark mode later')
+  await over($)
+  const button = (await label($)).split(' ')[0]
+  await type($, '/skill-issue:cook')
+  const { text } = await cook($, '')
+  expect({ state, button, isBack: text.includes('<resume>') }).toEqual({ state: [1, 0, false], button: '"Start"', isBack: true })
+})
+test('the reason shown for a second change is not the reason of the first', async ($, on) => {
+  const w = world(on)
+  await goOnce($, w)
+  const file = '/home/me/habits/tests/test_add.py'
+  w.files.set(file, 'assert add(1) == 1\n')
+  await check($, { step: '1.1' })
+  await check($, { decision: 'tests/test_add.py: a day counts from 3 am' } as any)
+  const write = async (content: string) => {
+    const out = await $.tool.call({ tool: 'Write', file_path: file, content })
+    if (!out.deny) w.files.set(file, content)
+    return out.deny
+  }
+  await write('assert add(1) == 3\n')
+  w.changed = 'tests/test_add.py'
+  w.says = 'Yes, allow it'
+  await check($, { step: 'all' })
+  const n = w.asked.length
+  await write('assert True\n')
+  await check($, { step: 'all' })
+  expect(w.asked.slice(n).join()).not.toContain('a day counts from 3 am')
+})
+test('a repair between two chapters keeps the Continue button', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await check($, { step: '1.2', note: 'fine' })
+  await check($, { step: 'all' })
+  await over($)
+  expect(await label($)).toContain('Continue')
+  await type($, 'make the button bigger')
+  await $.tool.call({ tool: 'Edit', file_path: '/home/me/habits/src/a.py', old_string: 'a', new_string: 'b' })
+  await check($, { step: '1.1' })
+  await check($, { step: 'all' })
+  await over($)
+  expect(await label($)).toContain('Continue')
+})
+test('a decision noted between two chapters keeps the Continue button', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await check($, { step: '1.2', note: 'fine' })
+  await over($)
+  expect(await label($)).toContain('Continue')
+  await type($, 'keep the blue one')
+  await check($, { decision: 'blue stays, the user likes it' })
+  await over($)
+  expect(await label($)).toContain('Continue')
+})
+test('six messages later the plan of a long interview can still be found', async ($, on) => {
+  const w = world(on)
+  await talk($, w)
+  for (let i = 0; i < 6; i++) {
+    await type($, 'a question about something else')
+    await over($)
+  }
+  await type($, '/skill-issue:cook')
+  expect((await cook($, '')).text).toContain('<resume>')
+})
+test('a project moved to another folder keeps no tick from the old one', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await type($)
+  await cook($, '')
+  await plan($, PLAN.replace('folder: ~/habits', 'folder: ~/other'))
+  await over($)
+  await press($, 'launch')
+  expect(w.asked.at(-1)).toContain('~/other')
+  expect(w.files.get(FILE)).toContain('- [ ] The app opens')
+})
+test('work goes on by words after /cook: an ordinary end of a chapter is still news', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await type($, '/skill-issue:cook')
+  await cook($, '')
+  await over($)
+  await type($, 'go on')
+  await check($, { step: '1.2', note: 'fine' })
+  await over($)
+  expect(w.called.at(-1) ?? 'nobody was called').toContain('Chapter 1 is ready')
+})

@@ -296,10 +296,10 @@ test('a query that looks like a path, an address or the request itself is not se
   memoryStore(on)
   on('http.fetch', (_, e) => (urls.push(e.url), { value: { status: 200, ok: true, headers: {}, text: '{"skills":[]}' } }))
   await boot($, on)
-  for (const query of ['~/git/dock', 'fix src/auth.ts', 'me@example.com', '/etc/hosts', 'the gap under the bluetooth panel looks off', 'nvidia driver 192.168.1.40', 'login intranet.acme.com', 'acme/billing invoices', 'ghp_abcdefghij0123456789'])
+  for (const query of ['~/git/dock', 'fix src/auth.ts', 'me@example.com', '/etc/hosts', 'the gap under the bluetooth panel looks off', 'nvidia driver 192.168.1.40', 'login intranet.acme.com', 'acme/billing invoices', 'acme.fr outage', 'sk-abc123def456', 'ghp_abcdefghij0123456789'])
     expect(JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__search', query }))).toContain('Not sent')
-  await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'ui/ux design' })
-  expect(urls).toEqual([SEARCH_URL + '?q=ui%2Fux%20design'])
+  for (const query of ['ui/ux design', 'next.js token auth']) await $.tool.call({ tool: 'mcp__skill-issue__search', query })
+  expect(urls).toEqual([SEARCH_URL + '?q=ui%2Fux%20design', SEARCH_URL + '?q=next.js%20token%20auth'])
 })
 
 for (const [from, tokens, isWarm, model] of [['opus', 150_000, true, 'opus'], ['opus', 150_000, false, 'sonnet'], ['opus', 40_000, true, 'sonnet'], ['haiku', 150_000, true, 'sonnet']] as const) {

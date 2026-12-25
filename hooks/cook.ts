@@ -14,15 +14,16 @@ const dish = atom({ plugin: 'skill-issue', key: 'dish' } as const, null as Dish 
 type Kept = { path: string; name: string }
 type Result = { mark: Step['mark']; fails: number; at: number; commit?: string }
 type Approved = Pick<Step, 'kind' | 'check'>
-type Book = { folder?: string; needs?: number; allAt?: number; facts?: Record<string, string>; decisions?: string[]; approved: Record<string, Approved>; results: Record<string, Result> }
+type Book = { folder?: string; needs?: number; allAt?: number; facts?: Record<string, string>; decisions?: string[]; settled?: string[]; approved: Record<string, Approved>; results: Record<string, Result> }
 
 const same = (a: Approved | undefined, b: Approved) => a?.kind === b.kind && a.check === b.check
 const lost = (plan: Plan, book: Book) => {
   const there = new Set(numbered(plan).map(n => n.key))
   return Object.keys(book.approved).filter(k => !there.has(k))
 }
-// From the file, where the user reads them, and from the record, in case the file was closed to us
-const decided = (at: { text: string; book: Book }) => [...decisions(at.text), ...(at.book.decisions ?? [])]
+// From the file, where the user reads them, and from the record, in case the file was closed to us. A reason the user
+// has said yes to is used up: the next change needs its own
+const decided = (at: { text: string; book: Book }) => [...decisions(at.text), ...(at.book.decisions ?? [])].filter(d => !at.book.settled?.includes(d))
 // The plan with the marks this plugin recorded, whatever its boxes say
 export const recorded = (plan: Plan, book: Book): Plan => ({
   ...plan,
@@ -31,8 +32,8 @@ export const recorded = (plan: Plan, book: Book): Plan => ({
     steps: c.steps.map(s => {
       const key = c.name + ' › ' + s.name
       const mark = book.results[key]?.mark ?? ' '
-      // Added by hand after Start: it was never approved, so it can only be blocked
-      return { ...s, mark: same(book.approved[key], s) || (!book.approved[key] && mark === '!') ? mark : ' ' }
+      // Added or changed by hand after Start: it was never approved like this, so it can only be blocked
+      return { ...s, mark: same(book.approved[key], s) || mark === '!' ? mark : ' ' }
     }),
   })),
 })
@@ -86,13 +87,16 @@ export async function keep($: EngineInterface, text: string) {
   // Another project's plan is never written over
   for (let i = 1; !path; i++) {
     const candidate = '~/.claude/plans/' + slug(plan.title) + (i > 1 ? '-' + i : '') + '.md'
-    const isFree = !(await open($, candidate)) && !(await $.store.get('cook:' + candidate).catch(() => undefined))
+    const isFree = !(await drafts($)).some(d => d.path === candidate) && !(await open($, candidate)) && !(await $.store.get('cook:' + candidate).catch(() => undefined))
     if (i > 50 || isFree) path = candidate
   }
-  // A changed plan shows what is done already
-  const now = recorded(plan, await bookOf($, path))
+  // A changed plan shows what is done already, and keeps what was decided on the way
+  const book = await bookOf($, path)
+  const now = recorded(plan, book)
+  const whole = (book.decisions ?? []).reduce((t, d) => noted(t, {}, d), text)
   latest = path
-  pending = { path, text: boxes(text, now).trim(), isNew: true }
+  pending = { path, text: boxes(whole, now).trim(), isNew: true }
+  await $.store.set('drafts', [{ path, name: plan.title, text: pending.text }, ...(await drafts($)).filter(d => d.path !== path)].slice(0, 5))
   return 'Kept. Show this map in a code block, exactly as it is:\n\n' + tree(now)
 }
 
@@ -122,6 +126,16 @@ export async function served($: EngineInterface) {
   return waiting && readyFor($, waiting.path, waiting.text, waiting.isNew)
 }
 export const isWaiting = () => waiting !== undefined
+// Drawn and not started: `/cook` alone finds it again, in another session too
+type Draft = Kept & { text: string }
+async function drafts($: EngineInterface) {
+  return ((await $.store.get('drafts').catch(() => undefined)) as Draft[] | undefined) ?? []
+}
+// Started, and on the disk: no draft any more
+export async function begun($: EngineInterface, path: string) {
+  waiting = undefined
+  await $.store.set('drafts', (await drafts($)).filter(d => d.path !== path)).catch(() => undefined)
+}
 
 // Pressing Start or Continue. The user sees, from the plugin itself and not from a reply, where the work happens and
 // every command it may run: all of them the first time, then only what is new. The answer is what to start.
@@ -156,12 +170,12 @@ export async function approve($: EngineInterface, r: Ready, stops?: 'none' | 'ch
   }
   // Another session may have worked on it while the question was open
   const late = await bookOf($, path).catch(() => now)
-  const book: Book = { folder: plan.meta.folder, needs: plan.needs.length, facts: late.facts, decisions: late.decisions, approved: {}, results: {} }
+  const book: Book = { folder: plan.meta.folder, needs: plan.needs.length, facts: late.facts, decisions: late.decisions, settled: late.settled, approved: {}, results: {} }
   const again = current(recorded(plan, late)) < 0
   for (const { key, step } of steps) {
     book.approved[key] = { kind: step.kind, check: step.check }
     const result = late.results[key]
-    if (!result || !same(late.approved[key], step)) continue
+    if (!result || !same(late.approved[key], step) || late.folder !== plan.meta.folder) continue
     // Only blocked steps are left: they are the work now
     book.results[key] = again && result.mark === '!' ? { ...result, mark: ' ', fails: 0 } : result
   }
@@ -169,7 +183,7 @@ export async function approve($: EngineInterface, r: Ready, stops?: 'none' | 'ch
   const list = (await kept($)).filter(k => k.path !== path)
   await $.store.set('cooks', [{ path, name: plan.title }, ...list].slice(0, 20))
   for (const k of list.slice(19)) await $.store.delete('cook:' + k.path).catch(() => undefined)
-  waiting = undefined
+  answers = 0
   if (active?.path === path) active = { ...active, chapter: Math.max(0, current(recorded(plan, book))), isPaused: false }
   const next = await readyFor($, path, boxes(wanted, recorded(plan, book)))
   await $.fs.write(r.path, next.text + '\n')
@@ -194,11 +208,12 @@ async function here($: EngineInterface, found: { k: Kept; text: string; plan: Pl
 export async function resume($: EngineInterface, request: string) {
   const found = await unfinished($)
   const plain = (name: string) => name.normalize('NFC').toLowerCase().trim()
-  const one = request ? found.find(f => plain(f.k.name) === plain(request)) : ((await here($, found)) ?? found[0])
+  const kepts = await Promise.all((await drafts($)).map(async d => ({ k: d as Kept, text: d.text, plan: recorded(parsePlan(d.text), await bookOf($, d.path)), isNew: true })))
+  const one: { k: Kept; text: string; plan: Plan; isNew?: boolean } | undefined = request ? [...kepts, ...found].find(f => plain(f.k.name) === plain(request)) : (kepts.find(d => d.k.path === (waiting ?? pending)?.path) ?? (await here($, found)) ?? found[0] ?? kepts[0])
   if (!one) return ''
   latest = one.k.path
   waiting = undefined
-  pending = { path: one.k.path, text: one.text, isNew: false }
+  pending = { path: one.k.path, text: one.text, isNew: !!one.isNew }
   const { shot, start, try: attempt } = one.plan.meta
   return [
     'An unfinished project. Follow "Coming back" and nothing else.',
@@ -211,7 +226,7 @@ export async function resume($: EngineInterface, request: string) {
     'Opens with: ' + (start || 'not known'),
     'To try: ' + (attempt || 'not known'),
     'Needed from the user: ' + (one.plan.needs.join('; ') || 'nothing'),
-    'Other unfinished projects: ' + (found.filter(f => f !== one).map(f => f.k.name).join('; ') || 'none'),
+    'Other unfinished projects: ' + ([...new Set([...found, ...kepts].filter(f => f.k.path !== one.k.path).map(f => f.k.name))].join('; ') || 'none'),
   ].join('\n')
 }
 
@@ -323,7 +338,8 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
     active = { path: one.k.path, file: (await absolute($, one.k.path)) ?? '', chapter: current(one.plan), isPaused: false }
   }
   // Running everything again after a chapter starts no new one
-  if (input.step !== 'all') active.isPaused = false
+  if (input.step && input.step !== 'all' && parseInt(input.step) - 1 >= active.chapter) active.isPaused = false
+  if (waiting && waiting.path === active.path && !waiting.isNew) waiting = undefined
   const { path } = active
   const book = await bookOf($, path)
   const now = await open($, path)
@@ -332,7 +348,10 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
   if (gone.length > 0) return 'CHANGED: these approved steps are no longer in the plan: ' + gone.join('; ') + '. Put them back in the plan file, word for word, this one time. The user changes a plan with /cook.'
   if (book.folder !== now.plan.meta.folder) return 'CHANGED: the user approved the folder ' + book.folder + ', and the plan now says ' + now.plan.meta.folder + '. Put it back. The user changes a plan with /cook.'
   const facts = factsOf(input)
-  if (input.decision) book.decisions = [...(book.decisions ?? []), line(input.decision)]
+  if (input.decision) {
+    book.decisions = [...(book.decisions ?? []), line(input.decision)]
+    book.settled = book.settled?.filter(d => d !== line(input.decision ?? ''))
+  }
   if (!input.step) {
     if (Object.keys(facts).length === 0 && !input.decision) return 'Give the number of a step, or "all".'
     book.facts = { ...book.facts, ...facts }
@@ -353,7 +372,7 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
   const out: string[] = []
   const folder = (await absolute($, now.plan.meta.folder ?? '~')) ?? ''
   const commit = await head($, folder)
-  const seen = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) }), decided({ text: now.text, book })) : { isAgreed: false }
+  const seen: { isAgreed: boolean; stop?: string; agreed?: string[] } = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) }), decided({ text: now.text, book })) : { isAgreed: false }
   if (seen.stop) return seen.stop
   // Four steps proved by one command run it once
   const ran = new Map<string, Ran>()
@@ -368,7 +387,8 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
       if (input.blocked) results[key] = { ...old, mark: '!', at }
       out.push(input.blocked ? 'BLOCKED ' + id + ': not approved yet' : 'NOT APPROVED ' + id + ': this step came into the plan after Start, so its check may not run. Leave it there, call again with `blocked`, go on with the rest, and say in your last message that /cook will ask about it.')
     } else if (!same(approved, step)) {
-      out.push('CHANGED ' + id + ': the check of this step is not the one the user approved. Put it back as it was: "' + key + ' | ' + approved.kind + ': ' + approved.check + '". The user changes a plan with /cook.')
+      if (input.blocked) results[key] = { ...old, mark: '!', at }
+      out.push(input.blocked ? 'BLOCKED ' + id + ': its check was changed after Start' : 'CHANGED ' + id + ': the check of this step is not the one the user approved, which was "' + approved.kind + ': ' + approved.check + '". Your change: put it back. Not yours: the user edited the plan, so leave it, call again with `blocked`, go on with the rest, and say in your last message that /cook will ask about it.')
     } else if (input.blocked) {
       if (approved.kind === 'check' && old.fails < 2 && (book.needs ?? 0) === 0) out.push('NOT YET ' + id + ': blocked needs two failed checks, this step has ' + old.fails + '.')
       else {
@@ -418,6 +438,7 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
   // The checks took minutes: what was written meanwhile stays, and only these steps change
   const late = await bookOf($, path)
   Object.assign(late.results, results)
+  if (seen.agreed) late.settled = [...(late.settled ?? []), ...decided({ text: now.text, book: late }).filter(d => seen.agreed?.some(f => d.startsWith(f + ':')))]
   if (isAll && wanted.every(n => results[n.key]?.mark === 'x')) late.allAt = await $.clock.now()
   await $.store.set('cook:' + path, late)
   const text = (await open($, path))?.text ?? now.text
@@ -433,7 +454,7 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
     if (tests.length > 0) out.push('Not committed, so not protected against a later change: ' + tests.slice(0, 5).join(', ') + '. Commit them, then check this step again.')
   }
   const after = await open($, path)
-  return out.join('\n\n') + '\n\nNext: ' + ((after && nextStep(after.plan)?.name) || (isAll ? 'nothing left.' : 'every step has its answer. What the goal asks after the last step comes now, then step "all"'))
+  return out.join('\n\n') + '\n\nNext: ' + ((after && nextStep(after.plan)?.name) || (isAll ? 'nothing left, once the reviewers have been and their repairs are made.' : 'every step has its answer. What the goal asks after the last step comes now, then step "all"'))
 }
 
 // A turn of the work ended. A chapter just finished: the next one is offered, unless the user asked for no stops
@@ -447,7 +468,8 @@ export async function chapterOver($: EngineInterface): Promise<Ready | undefined
   // A word in between does not take the button away
   if (isSame) return active.isPaused ? readyFor($, path, now.text) : undefined
   // The last results came after the last run of everything
-  const isProved = !Object.values(now.book.results).some(r => r.at > (now.book.allAt ?? 0))
+  const { allAt } = now.book
+  const isProved = allAt !== undefined && !Object.values(now.book.results).some(r => r.mark === 'x' && r.at > allAt)
   // Every step has its answer, and the reviewers of the finished result are still at work: the news waits for "all"
   if (at < 0 && !isProved) return undefined
   active = { ...active, chapter: at }

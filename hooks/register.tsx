@@ -8,7 +8,7 @@ import { answered, call, chapterOver, check, follow, forget, fresh, isCooking, i
 import { isOurs } from './guard'
 import { PARTS, craft } from './craft'
 import { KINDS as WORK, MARKS, NOW, dots } from './plan'
-import { boosted, buttons, ended, isFilled, offer, offerCook, running, started, stepped, submitted, worked } from './deliver'
+import { boosted, buttons, ended, isAlone, isFilled, offer, offerCook, running, started, stepped, submitted, worked } from './deliver'
 import { UNAVAILABLE, trusted } from './owners'
 import { KINDS, TYPES, remember } from './memory'
 import type { Lesson } from './memory'
@@ -22,7 +22,7 @@ const REMEMBER = 'mcp__skill-issue__remember'
 const MAP = 'skill-issue-map'
 // These change no file of a project
 // What no keyword looks like: a path, an address, a host name, a key
-const PRIVATE = /[@~\\:]|(^|\s)\/|\/\S*[/.]|[^\s/]{5,}\/|\/[^\s/]{5,}|\d+(\.\d+){3}|[\w-]+(\.[\w-]+){2,}|\.(com|org|local|lan|internal|corp|home)\b|\S{25,}|(?=\S*\d)(?=\S*[a-z])\S{20,}/
+const PRIVATE = /[@~\\:]|(^|\s)\/|\/\S*[/.]|[^\s/]{5,}\/|\/[^\s/]{5,}|\d+(\.\d+){3}|[\w-]+(\.[\w-]+){2,}|\.(com|org|net|fr|de|eu|local|lan|internal|corp|home)\b|\b(sk|pk|ghp|gho|xox[a-z]|key|token)[-_]\S{6,}|\S{25,}|(?=\S*\d)(?=\S*[a-z])\S{20,}/
 const QUIET = /^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch|AskUserQuestion|Skill|TodoWrite|searchTools|describeTool|Poll|Task(Create|Update|Get|List|Output)|mcp__skill-issue__\w+)$/
 
 // Our Vercel function in backend/: it searches skills.sh and keeps skills that failed no audit.
@@ -297,7 +297,7 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     await submitted($, e)
     if (e.turnId) return next(e)
-    forget(e.origin?.kind === 'task-notification')
+    forget(isAlone(e))
     stir()
     // The person typed or said it: a report of a background task is no answer
     if ((e.origin?.kind === 'composer' || e.origin?.kind === 'bridge') && !isFilled()) answered()
@@ -329,8 +329,8 @@ export const register: Register = (on, options) => {
     started(request)
     await show($, 1, 'Context')
     await settle($)
-    fresh()
     const back = await resume($, request.trim()).catch(() => '')
+    if (!back) fresh()
     // Coming back needs the project, not the prompting notes
     if (back) return { text: out.text + '\n\n# Context for this run\n\n<resume>\n' + back + '\n</resume>' }
     return { text: out.text + '\n\n' + (await context($, '', options, undefined, true)) }
@@ -451,7 +451,7 @@ export const register: Register = (on, options) => {
             ))}
           </Box>
           <Box columnGap={2}>
-            <Text dimColor>{now ? now.name + ': ' + cooking.next : e.props.isWorking ? 'All steps done, now tried and polished' : 'Finished'}</Text>
+            <Text dimColor>{now ? now.name + ': ' + cooking.next : e.props.isWorking ? 'All steps done, now tried and polished' : isCooking() ? 'Not all checks were run again' : 'Finished'}</Text>
             <Button key="map" plain label="Map" onPress={async () => { await $.ui.open({ id: MAP, title: 'Map', placement: 'full', closeOnEscape: true }) }} />
           </Box>
         </Box>

@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PromptSubmitInput } from 'claude-code'
 
 import type { Ready } from '../types'
-import { approve, leave } from './cook'
+import { approve, begun, leave } from './cook'
 import { isId, isKnown } from './owners'
 import { absolute, dataDir, inside, quote, shellPath, slug } from './lib'
 
@@ -130,14 +130,18 @@ export const place = (listing: string, terminal: string) => {
   return undefined
 }
 
+// Nobody wrote it
+export const isAlone = (e: PromptSubmitInput) => e.origin?.kind === 'task-notification' || e.origin?.kind === 'scheduled-trigger'
+
 export async function submitted($: EngineInterface, e: PromptSubmitInput) {
   // Typed or delivered while a turn runs: the run is no longer alone, so its rows stay
   if (e.turnId) {
     before = carried = undefined
     return
   }
-  // The report of a background task is not the person turning to something else: the buttons stay. Its rows stay too
-  if (e.origin?.kind === 'task-notification') {
+  // The report of a background task or a scheduled prompt is not the person turning to something else: the buttons
+  // stay. Its rows stay too
+  if (isAlone(e)) {
     before = carried = undefined
     return
   }
@@ -167,10 +171,11 @@ export function started(request: string) {
 }
 
 // Commands that only look around, each part of a line. Anything not known here is work
-const LOOKS = /^(cd|ls|cat|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort|uniq|tree|du|jq|cut|sed -n|find(?!.*\s-(delete|exec|ok|fprint))|git (status|log|diff|show|rev-parse|ls-files)|gh (auth status|(pr|repo|issue) (list|view))|claude plugin list|[\w.-]+ (-v|-V|--version)$)(?=\s|$)/
+const LOOKS = /^(cd|ls|cat|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort(?!.*\s(-\w*o|--output))|tree(?!.*\s-o)|du|jq|cut|sed -n [\d,$]+p|find(?!.*\s-(delete|exec|ok|fprint|fls))|git (status|log|diff|show|rev-parse|ls-files)(?!.*\s--output)|gh (auth status|(pr|repo|issue) (list|view))|claude plugin list|[\w.-]+ (-V|--version)$|(node|npm|git|python3?) -v$)(?=\s|$)/
 const looks = (command: string) => {
-  const line = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, 'q').replace(/\d?>&\d|&?\d?>\s*\/dev\/null/g, ' ')
-  return !/`|\$\(/.test(command) && !line.includes('>') && line.split(/&&|\|\||[;|\n]/).every(part => !part.trim() || LOOKS.test(part.trim()))
+  // A range of lines in quotes is still only a range
+  const line = command.replace(/(sed -n )(['"])([\d,$]+p)\2/g, '$1$3').replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, 'q').replace(/\d?>&\d|&?\d?>\s*\/dev\/null/g, ' ')
+  return !/`|\$\(|\\["']|(^|\s)#/.test(command) && !/[<>]|(^|[^&])&([^&]|$)/.test(line) && line.split(/&&|\|\||[;|\n]/).every(part => !part.trim() || LOOKS.test(part.trim()))
 }
 // The turn did more than read: taking the run out would take that work with it
 export function worked(isQuiet: boolean, command?: string) {
@@ -231,6 +236,7 @@ type Press = { surface: 'terminal' | 'desktop' | 'mobile' | 'vscode' }
 async function copy($: EngineInterface, text: string, { surface }: Press, said: string) {
   const out = await $.ui.copy({ text, surface }).catch(() => ({ isCopied: false }))
   $.ui.toast(out.isCopied ? said : 'Not copied: select the text above')
+  return out.isCopied
 }
 
 // Pressing a delivery approves the plan shown above it. A file already there is kept beside the new one.
@@ -241,15 +247,16 @@ async function savePlan($: EngineInterface, r: Ready) {
   const text = r.plan.text + '\n'
   try {
     if (!path) throw new Error('no home folder')
-    if (await $.fs.exists(path)) {
-      const old = await $.fs.read(path)
-      // Written by an earlier press: the work may have ticked it since
-      if (old === text || (written?.path === path && written.text === text)) return true
+    const old = (await $.fs.exists(path)) ? await $.fs.read(path) : undefined
+    // Written by an earlier press: the work may have ticked it since
+    const isThere = old !== undefined && (old === text || (written?.path === path && written.text === text))
+    if (old !== undefined && !isThere) {
       const isKept = await $.fs.exists(path + '.bak')
       await $.fs.write(path + (isKept ? '.' + (await $.clock.now()) : '') + '.bak', old)
     }
-    await $.fs.write(path, text)
+    if (!isThere) await $.fs.write(path, text)
     written = { path, text }
+    if (r.cook) await begun($, r.plan.path)
     return true
   } catch {
     $.ui.toast('The plan could not be written to ' + r.plan.path + ': nothing was started')
@@ -274,7 +281,7 @@ async function clearRun($: EngineInterface) {
 // Something half written stays in the box: a click must not replace it
 async function isWriting($: EngineInterface) {
   const draft = await $.prompt.read().then(b => b.text, () => '')
-  if (draft.trim()) $.ui.toast('Your message is still in the box: send it or clear it, then press again')
+  if (draft.trim()) $.ui.toast('Your message is still in the box: clear it, then press again')
   return draft.trim() !== ''
 }
 
@@ -282,13 +289,13 @@ async function here($: EngineInterface, r: Ready, press: Press) {
   if (await isWriting($)) return
   if (!(await savePlan($, r))) return
   // Between two chapters the person may have said what they want next
-  if (!r.cook?.isStarted && (await clearRun($))) $.ui.toast(r.cook ? 'The questions left this conversation: the plan holds your answers' : 'The work of /prompt was taken out of this conversation')
-  // /effort and /model would save a new default for every later session: this turn alone gets them
   const { text } = r
-  next = { text, effort: r.effort, model: r.model }
   const box = await $.prompt.fill({ text })
-  if (!box.isFilled) await copy($, text, press, 'Copied: paste it in the box')
-  else $.ui.toast('Press Enter to start')
+  if (box.isFilled && !r.cook?.isStarted && (await clearRun($))) $.ui.toast(r.cook ? 'The questions left this conversation: the plan holds your answers' : 'The work of /prompt was taken out of this conversation')
+  // /effort and /model would save a new default for every later session: this turn alone gets them
+  next = { text, effort: r.effort, model: r.model }
+  if (box.isFilled) $.ui.toast('Press Enter to start')
+  else if (!(await copy($, text, press, 'Copied: paste it in the box'))) return
   await update($, ready, () => null)
 }
 
@@ -317,7 +324,7 @@ async function launch($: EngineInterface, r: Ready, press: Press) {
     (folder !== undefined && (await herdr($, r, folder).catch(() => false))) ||
     (await $.process.run(['sh', $.plugin.root + '/scripts/launch.sh', command(r, claude)]).catch(() => undefined))?.exitCode === 0
   if (isOpen) $.ui.toast('Claude starts in ' + r.folder)
-  else await copy($, command(r), press, 'No terminal found. Command copied: paste it in one')
+  else if (!(await copy($, command(r), press, 'No terminal found. Command copied: paste it in one'))) return
   await update($, ready, () => null)
 }
 
@@ -342,9 +349,10 @@ async function install($: EngineInterface, r: Ready) {
   $.ui.toast(name + ' installed: the prompt now uses it')
 }
 
-async function improve($: EngineInterface) {
+async function improve($: EngineInterface, r: Ready) {
   await update($, ready, () => null)
-  await $.command.run({ command: 'skill-issue:prompt', args: 'improve' })
+  // It did not start: the prompt is still the one to use
+  await $.command.run({ command: 'skill-issue:prompt', args: 'improve' }).catch(() => update($, ready, now => now ?? r))
 }
 
 // A digit typed in an empty box presses its button. When more text follows at once, it was the start of a reply
@@ -414,7 +422,7 @@ export function buttons($: EngineInterface, r: Ready) {
     ...digits($, r, [
       ...((r.folder && canRunHere) || isFirst ? [inPlace] : []),
       { key: 'copy', label: 'Copy', run: async press => { if (await savePlan($, r)) await copy($, r.text, press, 'Copied') } },
-      { key: 'improve', label: 'Improve', run: () => improve($) },
+      { key: 'improve', label: 'Improve', run: () => improve($, r) },
       ...(r.folder ? [{ key: 'launch', label: 'New session', run: (press: Press) => launch($, r, press) }] : isFirst ? [] : [inPlace]),
     ]),
     ...(r.skill ? [{ key: 'install', label: 'Install ' + r.skill.split('/').pop(), hotkey: undefined, run: () => install($, r) }] : []),

@@ -43,7 +43,7 @@ test('a weaker test stops the work until the user agrees, and is asked about onc
   expect(no.stop).not.toContain('tests/b.py')
   expect(no.isAgreed).toBe(false)
   w.says = 'Yes, allow it'
-  expect(await review($, '/p', ['c'])).toEqual({ isAgreed: true })
+  expect(await review($, '/p', ['c'])).toEqual({ isAgreed: true, agreed: ['tests/a.py'] })
   const asked = w.asked.length
   // Agreed to: the next commit becomes the one to compare with
   expect(await review($, '/p', ['c'])).toEqual({ isAgreed: true })
@@ -97,5 +97,5 @@ test('built in one go: a changed test waits for nobody, needs its reason, and is
   expect((await review(changed.$, '/p', ['c'], [why])).stop).toContain('tests/a.py')
   expect(changed.w.asked.join()).toContain('- ' + why)
   changed.w.says = 'Yes, allow it'
-  expect(await review(changed.$, '/p', ['c'], [why])).toEqual({ isAgreed: true })
+  expect(await review(changed.$, '/p', ['c'], [why])).toEqual({ isAgreed: true, agreed: ['tests/a.py'] })
 })
