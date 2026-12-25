@@ -53,6 +53,34 @@ TASKS = {
 - No photos: draw something.
 - What would disappoint me: that it looks like an online shop where you cannot buy.""",
     ),
+    "parking": dict(
+        request="a puzzle game about parking cars",
+        facts="""
+- For my son, he is six and cannot read yet, on my tablet in the back of the car. No words anywhere in the game.
+- Not the one where you slide cars out of a jam. Here every car wants a place of its colour, and a car drives forward until something stops it. You tap a car, it goes. Order is the puzzle.
+- Never stuck for good: one button takes back the last move, as often as he wants, and one starts the level again.
+- No timer, no lives, no score, no "game over". When a level is done the cars honk one after the other and it goes on by itself.
+- Twenty levels, the first three so easy that he learns by doing. Every level can be solved, for sure.
+- He plays with the whole hand: big things to touch, and a second finger on the glass must not break anything.
+- He loves the wooden toy cars he has: painted wood, round corners, small scratches, seen from right above. I hate shiny 3D mobile game looks and faces on cars.
+- Works without internet. It opens where he stopped, and he can go back to a level he liked.
+- Sound: soft wood sounds, and I must be able to turn it off, but he should not find that button by accident.
+- What would disappoint me: that I have to explain it to him.""",
+    ),
+    "flat": dict(
+        request="something to split costs with my flatmates",
+        facts="""
+- We are four: Ines, Marek, Jo and Sam. One tablet hangs in our kitchen, everybody uses the same one. No accounts, no phones, no internet.
+- You come home with a bag and a receipt: who paid, how much, done, in ten seconds with one free hand.
+- Everything is split by four, except: Sam does not drink, so wine and beer go by three. And somebody who is away for a week or more does not pay for food in that time.
+- Cents: 10 euros by three must add up to 10 euros again. The odd cent goes to who paid.
+- What I want to see on the wall is not a table: who should pay next. That is the one who is the most behind.
+- Once a month we settle: the fewest transfers possible, everybody ticks theirs, then it starts from zero, and the old month can still be read.
+- A mistake can be taken back or corrected, also days later. It shows who changed nothing, we trust each other, no history of edits.
+- Look: like a kitchen: enamel, a bit of tomato red, big friendly numbers you read from the table. I hate finance apps, blue, and charts.
+- Euros. English.
+- What would disappoint me: that it feels like work, or like somebody is watching who owes what.""",
+    ),
 }
 for name, task in TASKS.items():
     task.setdefault("checks", [{"name": f"wish {i + 1}", "how": line.strip("- ")} for i, line in enumerate(task["facts"].strip().splitlines())])

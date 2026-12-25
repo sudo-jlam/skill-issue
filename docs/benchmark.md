@@ -1,10 +1,38 @@
 # Does skill-issue give better results?
 
-Measured on 2026-12-22 and 23. 2,260 runs, two models, graded by scripts that run the finished code. Series 5 measures the current version, 0.9.1, on Sonnet only. The latest Haiku numbers are from 0.9.0 (series 4).
+Measured from 2026-12-22 to 25, on two models. Two things were measured: `/prompt` on one job in a small program (series 1 to 6, 2,380 runs, graded by scripts that run the finished code), and [`/cook` on whole projects](#whole-projects). The current version is 0.10.0, measured on Sonnet only. The latest Haiku numbers are from 0.9.0 (series 4).
 
-**Short answer: on vague requests, skill-issue beats adding "Ask me questions first if anything is unclear." to your request. With Sonnet 5.6, 88% of the checks pass against 75%, and the lead holds whichever task is left out. With Haiku 5.5, 96% against 66% (version 0.9.0, other requests). That sentence is free, though, and skill-issue costs about 2.6 times as much and takes about 2.6 times as long with Sonnet. On small, clear requests there is nothing to gain with Sonnet.**
+**Short answer for `/prompt`: on vague requests it beats adding "Ask me questions first if anything is unclear." to your request, by 7 points in the latest series (95% of the checks against 88%, Sonnet 5.6) and by 14 in the one before. That sentence is free, though, and `/prompt` costs about 2.7 times as much and takes about 2.7 times as long. On small, clear requests there is nothing to gain with Sonnet.**
 
-## Series 5: the current version, on requests it had never seen
+**Short answer for `/cook`: WHOLE-SHORT**
+
+WHOLE-SECTION
+
+## Series 6: `/prompt` in 0.10.0, on requests it had never seen
+
+Eight requests on a small program for a window cleaning business. Written by a separate Claude session that was not told about the changes, after they were committed (`b647cba`), and committed before the first run (`f89caff`). 5 runs per task and per arm, Sonnet 5.6. Version 0.9.1 ran next to 0.10.0.
+
+| Sonnet 5.6 | Checks passed | Everything right | Median time | Median cost | Cost per perfect result |
+|---|---|---|---|---|---|
+| Request + "ask me questions first" | 88.0% (87 to 89) | 27.5% | 44 s | $0.136 | $0.50 |
+| skill-issue 0.9.1 | 90.7% (86 to 95) | 65.0% | 122 s | $0.369 | $0.44 |
+| skill-issue 0.10.0 | **94.9%** (94 to 96) | **67.5%** | 118 s | $0.370 | $0.41 |
+
+**These graders were repaired after the runs.** As first written they refused results that were right: a program that asks "are you sure?" and got no answer, or one wrong way to type a command that failed every check of a run. The session shuffled the 120 programs, took the names of the arms away and had six separate Claude readers judge every check that had failed. It repaired what they called unfair, in all arms alike, and made two checks stricter. Both versions of the results are in the repo. With the graders as first written:
+
+| Checks passed | Repaired graders | Graders as first written |
+|---|---|---|
+| Request + "ask me questions first" | 88.0% | 73.9% |
+| skill-issue 0.9.1 | 90.7% | 78.1% |
+| skill-issue 0.10.0 | 94.9% | 80.3% |
+| 0.10.0 against the sentence | **+6.8 (5 to 9)** | +6.3 (0 to 13), just clear of noise |
+| 0.10.0 against 0.9.1 | +4.1 (-1 to 9), noise | +2.2 (-8 to 12), noise |
+
+So 0.10.0 is better than the free sentence, and is not shown to be better than 0.9.1. These intervals hold for these eight tasks. If the tasks are drawn again too, the first difference is 3 to 11 with the repaired graders and -5 to 18 with the others.
+
+What still fails: exceptions tied to the calendar, an upper limit on what a rule may do, the order of a list. One run of 0.9.1 built nothing, because it waited for a file the benchmark cannot give.
+
+## Series 5: version 0.9.1, on requests it had never seen
 
 Eight requests such as "add loan bikes" or "we lose money on the small repairs", on a small program for a bicycle repair shop. Written like series 4 by a separate Claude session that was not told about the skill or its changes, opened after the skill was committed (`e4a0413`), and committed before the first run (`237c618`). 10 runs per task and per arm, Sonnet 5.6 only. The request alone was not run.
 
@@ -119,11 +147,11 @@ With Sonnet there is nothing to gain: send the request as it is. With Haiku the 
 
 ## Limits
 
-- The owner is a model, not a person, and Claude wrote the tasks: the session that built this benchmark for series 1 and 2, a session blind to the skill for series 3, 4 and 5.
+- The owner is a model, not a person, and Claude wrote the tasks: the session that built this benchmark for series 1 and 2, a session blind to the skill for series 3 to 6 and for the whole projects.
 - The apps are small, about 500 lines. Nothing here measures a large codebase.
 - `/prompt` always writes with Sonnet, so the Haiku rows are Sonnet writing for Haiku. That is where the cost comes from.
 - The runs had no profile and no learned corrections, and other skills were hidden. Skill choice, memory and prompts for other AIs were not tested.
-- Pilot runs showed faults in the harness, one in favour of skill-issue and others against it. They were fixed, the pilots thrown away, and the graders frozen in a commit before each main run. Four runs with the one-line sentence were done again because the simulated owner failed to answer.
+- Pilot runs showed faults in the harness, one in favour of skill-issue and others against it. They were fixed, the pilots thrown away, and the graders frozen in a commit before each main run (repaired afterwards in series 6, with both results given). Four runs with the one-line sentence were done again because the simulated owner failed to answer.
 
 ## Run it yourself
 
@@ -133,4 +161,4 @@ With Sonnet there is nothing to gain: send the request as it is. With Haiku the 
     benchmarks/run.py out.jsonl --runs 10                          # series 1
     benchmarks/report.py benchmarks/results/sonnet-5-6.jsonl
 
-`--set studio` is series 2, `--set rental` is series 3 and `--set bikes` is series 5 (run with `--arms raw+ask,skill-issue`). It needs Linux with bubblewrap and a logged-in Claude Code. Every prompt, question, answer, reply and patch is in `benchmarks/results/`.
+`--set studio` is series 2, `--set rental` is series 3, `--set bikes` is series 5 (run with `--arms raw+ask,skill-issue`) and `--set windows` is series 6. The whole projects have their own script, `benchmarks/projects.py --set frozen`; its first lines say what to install. It needs Linux with bubblewrap and a logged-in Claude Code. Every prompt, question, answer, reply and patch is in `benchmarks/results/`.
