@@ -4,7 +4,7 @@
 
 - What worries them, and what happened that made them ask.
 - Which areas, which screens or parts, on which device; what is out of bounds.
-- What they will do with the result: repair it themselves, have it repaired, decide.
+- What they will do with the result: repair it themselves, have it repaired, decide. Asked for the repairs in the same sentence: the report still comes first, they pick, and the repairs are the next `/cook`. Tell them that order from the first reply, also when you are still asking where the project is.
 
 ## Plan
 
