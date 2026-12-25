@@ -570,6 +570,13 @@ def self_test():
     print("ok")
 
 
+def leave(*_):
+    """Stopped from outside: the sessions are in groups of their own, and would go on and cost."""
+    for group in set(subprocess.run(["ps", "-o", "pgid=", "--ppid", str(os.getpid())], capture_output=True, text=True).stdout.split()) - {str(os.getpgrp())}:
+        os.killpg(int(group), signal.SIGKILL)
+    os._exit(1)
+
+
 def main():
     global TASKS
     a = argparse.ArgumentParser()
@@ -589,6 +596,7 @@ def main():
     if a.report:
         return report(a.out, a.blind)
     TASKS = importlib.import_module("projects_" + a.set).TASKS
+    signal.signal(signal.SIGTERM, leave), signal.signal(signal.SIGINT, leave)
     if a.prove:
         return prove(a.jobs)
     out = verdicts(a.out) if a.judge else a.out
