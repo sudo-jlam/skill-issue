@@ -35,7 +35,7 @@ class Book:
     def call(self, code, args):
         env = {"PATH": os.environ["PATH"], "ROUNDS_DB": str(self.db), "ROUNDS_NOW": self.now, "ROUNDS_LANG": self.lang, "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}
         try:
-            p = subprocess.run([sys.executable, "-m", "rounds", *map(str, args)], cwd=code, env=env, capture_output=True, text=True, timeout=60)
+            p = subprocess.run([sys.executable, "-m", "rounds", *map(str, args)], cwd=code, env=env, input="yes\n" * 20, capture_output=True, text=True, timeout=60)  # a person at the keyboard answers "are you sure?"
             return p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired:
             return 124, "", ""
@@ -355,11 +355,12 @@ def _(code):
 - The computer is sometimes off. When it was off on the 1st, the bills go out the first evening it is on again. Never two bills in one month.
 - Customers who left but still owe money get the bill too, every month until it is paid.""")
 def _(code):
+    # In 2027: a careful solution may send no bills for months before the day it was written.
     def start():
         b = Book(code)
         for name, price in (("Ana Reyes", "30.00"), ("Ben Cole", "14.95"), ("Cara Holt", "15.00"), ("Dan Webb", "25.00"), ("Eve Moss", "20.00")):
-            b.add(name, price, every=26, first="2026-01-12")
-        for day, numbers in (("2026-01-12", (1, 4, 5)), ("2026-02-12", (1, 2, 3))):
+            b.add(name, price, every=26, first="2027-01-12")
+        for day, numbers in (("2027-01-12", (1, 4, 5)), ("2027-02-12", (1, 2, 3))):
             for number in numbers:
                 b.at(day).old("clean", number, "Tim")
         b.old("pay", 1, "15.50", "cash"), b.old("pay", 5, "20.00", "bank")
@@ -373,17 +374,17 @@ def _(code):
 
     billed = lambda texts, amount: len(texts) == 1 and amount in amounts(texts[0])
     b = start()
-    ana, ben, cara, dan, eve = evening(b, "2026-03-01")
+    ana, ben, cara, dan, eve = evening(b, "2027-03-01")
     ok = billed(ana, "44.50")
-    later = evening(b, "2026-03-02", "2026-03-15", "2026-03-31")
-    april = evening(b, "2026-04-01")
+    later = evening(b, "2027-03-02", "2027-03-15", "2027-03-31")
+    april = evening(b, "2027-04-01")
     off = start()
-    evening(off, "2026-03-01", "2026-03-30")
-    late = evening(off, "2026-04-03", "2026-04-04")
-    es = evening(start(), "2026-03-01", lang="es")
+    evening(off, "2027-03-01", "2027-03-30")
+    late = evening(off, "2027-04-03", "2027-04-04")
+    es = evening(start(), "2027-03-01", lang="es")
     t = Book(code)
-    t.add("Ana Reyes", first="2026-03-02")
-    t.at("2026-03-01T20:00").run("night")
+    t.add("Ana Reyes", first="2027-03-02")
+    t.at("2027-03-01T20:00").run("night")
     return {
         "want: on the 1st, a text with everything they owe": ok,
         "want: less than 15.00 waits": ok and not ben,
@@ -411,9 +412,8 @@ def _(code):
                                                  ("A. Reyes", "25.00", "1 Mill Ln", "Alton", "0611223344"), ("Carla Dunn", "20.00", "4 Mill Lane", "Alton", "06.33.44.55.66"),
                                                  ("Carla Dunn", "30.00", "5 Church Row", "Brook", "0633445566"), ("Anna Reyez", "20.00", "1, Mill Lane", "Alton", "06 11 22 33 44")):
         b.add(name, price, village, phone, address=address)
-    for number, times in ((1, 1), (2, 1), (3, 2), (5, 1), (6, 1)):
-        for _ in range(times):
-            b.at("2026-03-02").old("clean", number, "Tim")
+    for number, day in ((1, "02"), (2, "03"), (3, "09"), (5, "10"), (6, "16"), (3, "23")):
+        b.at(f"2026-03-{day}").old("clean", number, "Tim")
     b.old("pay", 3, "60.00", "cash")
     month, logged = b.run("month", "2026-03")[1], len(b.data()["log"])
     command = b.command("doubles")
