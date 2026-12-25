@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pike Street Swimmers</title>
+    <link rel="icon" href="/ring.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="sign">
+      <img src="/ring.svg" alt="" width="72" height="72" />
+      <div>
+        <h1>Pike Street Swimmers</h1>
+        <p>Written down by the pool door since 1934</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card" aria-labelledby="week">
+        <h2 id="week">This week's lanes</h2>
+        <ol class="lanes" id="lanes"></ol>
+      </section>
+
+      <div class="pair">
+        <section class="card" aria-labelledby="log">
+          <h2 id="log">Write down a swim</h2>
+          <form id="form" novalidate>
+            <label>Who swam <select name="member" required></select></label>
+            <label>Metres <input name="metres" type="number" inputmode="numeric" min="1" step="1" placeholder="800" required /></label>
+            <label>Day <input name="day" type="date" required /></label>
+            <fieldset>
+              <legend>Where</legend>
+              <label><input type="radio" name="place" value="pool" checked /> Pool</label>
+              <label><input type="radio" name="place" value="lake" /> Lake</label>
+            </fieldset>
+            <button>Write it down</button>
+            <p class="said" id="said" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="last">
+          <h2 id="last">Last swims</h2>
+          <ul class="last" id="latest"></ul>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

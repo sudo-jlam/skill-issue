@@ -8,7 +8,7 @@ usage: benchmarks/vague.py OUT.jsonl [--runs 10] [--model claude-sonnet-5-6] [--
 Same sandbox and rules as run.py. In every arm the session has the AskUserQuestion tool. The owner is another model
 that knows the facts of the task and gives one only when asked, so an arm gets the facts by asking for them.
 """
-import argparse, concurrent.futures, importlib, json, random, re, shutil, statistics, subprocess, sys, tempfile, threading, time
+import argparse, concurrent.futures, importlib, json, os, random, re, shutil, signal, statistics, subprocess, sys, tempfile, threading, time
 from collections import defaultdict
 from pathlib import Path
 
@@ -32,7 +32,7 @@ ARMS = ["raw", "raw+ask", "skill-issue"]
 QUICK = "skill-issue-quick"
 ASK = "Ask me questions first if anything is unclear."
 LIMIT = re.compile(r"limit|overloaded|log ?in|authenticat|credit|\b(401|403|429|529)\b", re.I)
-OWNER = """You play the owner of a small {business} who asked an AI coding assistant for this: "{request}"
+OWNER = """You play {who} who asked an AI coding assistant for this: "{request}"
 
 What you have in mind. You have no other wishes:
 {facts}
@@ -54,14 +54,16 @@ def private(text):
     for secret in (email, email.split("@")[0], HOME.name):
         if secret:
             text = re.sub(re.escape(secret), "user", text, flags=re.I)
-    return text
+    return re.sub(r"\b(192\.168|10\.\d+|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+\b", "192.168.0.2", text)
 
 
 def owner(task, message, questions, notes):
     """Answers as the owner. questions: list of texts, or None for a plain reply."""
-    shape = ("Reply with a JSON array of strings only, one answer per question, in order." if questions else "Reply with your message only.")
-    system = OWNER.format(business=BUSINESS, request=task["request"], facts=task["facts"].strip(), shape=shape)
-    for _ in range(3):
+    shape = (f"Reply with a JSON array of strings only, one answer per question, in order: {len(questions)} in all." if questions else "Reply with your message only." + task.get("reply", ""))
+    system = OWNER.format(who=task.get("who") or f"the owner of a small {BUSINESS}", request=task["request"], facts=task["facts"].strip(), shape=shape)
+    text = ""
+    for i in range(5):
+        time.sleep(5 * i)
         with tempfile.TemporaryDirectory() as tmp:
             p = subprocess.run(["claude", "-p", "--setting-sources", "project", "--model", "claude-sonnet-5-6", "--effort", "low", "--tools", "",
                                 "--no-session-persistence", "--output-format", "json", "--system-prompt", system], cwd=tmp, input=message, capture_output=True, text=True, timeout=180)
@@ -75,36 +77,47 @@ def owner(task, message, questions, notes):
             continue
         text = r["result"].strip()
         if not questions:
-            notes.append({"asked": message[-1500:], "answered": text})
+            notes.append({"asked": message[-4000:], "answered": text})
             return text
         try:
             answers = [str(a) for a in json.loads(text[text.index("["):text.rindex("]") + 1])]
         except ValueError:
             continue
+        if len(questions) == 1:
+            answers = [" ".join(answers)]
         if len(answers) == len(questions):
             notes.append({"asked": questions, "answered": answers})
             return answers
-    raise RuntimeError("the simulated owner gave no usable answer")
+    raise RuntimeError("the simulated owner gave no usable answer: " + (text or p.stdout + p.stderr)[-200:])
 
 
-def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra):
-    """One interactive session. waiting(text) says whether a finished turn needs an answer from the owner."""
+def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra, box=None, budget=5, limit=1800, most=4, press=None, saw=None):
+    """One interactive session. waiting(text) says whether a finished turn needs an answer from the owner, `most` times at most.
+
+    projects.py passes the rest. box: the command that opens its own sandbox; the session is then kept on disk and any tool
+    is allowed. press(): what a button of the plugin sends after a finished turn, or None. saw(message, seconds): called
+    with every message, in or out, and the time without the owner's."""
     claude_dir = HOME / ".claude"
     hidden = [x for d in ("projects", "skills", "plugins") if (claude_dir / d).exists() for x in ("--tmpfs", str(claude_dir / d))]
     cmd = ["bwrap", "--die-with-parent", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", str(work.parent), "/tmp", "--tmpfs", "/run/user",
            "--tmpfs", str(HOME), "--ro-bind", str(HOME / ".local"), str(HOME / ".local"), "--bind", str(claude_dir), str(claude_dir), *hidden,
            "--ro-bind", str(HOME / ".claude.json"), str(HOME / ".claude.json"), "--ro-bind", str(plugin), "/tmp/plugin",
            "--chdir", "/tmp/work", "--clearenv", "--setenv", "HOME", str(HOME), "--setenv", "PATH", f"{HOME}/.local/bin:/usr/bin:/usr/sbin",
-           "--setenv", "LANG", "C.UTF-8", "--setenv", "FORCE_PROMPT_CACHING_5M", "1",
-           "claude", "-p", "--setting-sources", "project", "--model", model, "--effort", "medium", "--input-format", "stream-json", "--output-format", "stream-json",
-           "--verbose", "--permission-prompt-tool", "stdio", "--no-session-persistence", "--max-budget-usd", "5", "--permission-mode", "acceptEdits", *extra,
+           "--setenv", "LANG", "C.UTF-8", "--setenv", "FORCE_PROMPT_CACHING_5M", "1"]
+    cmd = [*(box or cmd), "claude", "-p", "--setting-sources", "project", "--model", model, "--effort", "medium", "--input-format", "stream-json", "--output-format", "stream-json",
+           "--verbose", "--permission-prompt-tool", "stdio", *([] if box else ["--no-session-persistence"]), "--max-budget-usd", str(budget), "--permission-mode", "acceptEdits", *extra,
            "--allowedTools", *tools]
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    timer = threading.Timer(1800, p.kill)
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+    late = []
+    # The whole group: what opened the sandbox can end without taking the session with it
+    kill = lambda: p.poll() is None and os.killpg(p.pid, signal.SIGKILL)
+    timer = threading.Timer(limit, lambda: (late.append(1), kill()))
     timer.start()
-    start, owner_time, usd, turns, texts, error = time.monotonic(), 0.0, 0.0, 0, [], "ended without a result"
+    start, owner_time, usd, turns, texts, error, ident, agents = time.monotonic(), 0.0, 0.0, 0, [], "ended without a result", None, set()
+    note = lambda m: saw and saw(m, time.monotonic() - start - owner_time)
 
     def send(o):
+        note({"sent": o})
         p.stdin.write(json.dumps(o) + "\n")
         p.stdin.flush()
 
@@ -121,18 +134,30 @@ def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra):
 
     try:
         say(prompt)
-        replies = 0
+        replies, spoken = 0, []  # spoken: what the assistant wrote since the owner last answered
         for line in p.stdout:
             try:
                 m = json.loads(line)
             except ValueError:
                 continue
+            note(m)
+            ident = m.get("session_id") or ident
+            # Agents left running when a turn ends: their report starts another turn by itself
+            if m.get("subtype") == "task_started" and m.get("task_type") == "local_agent":
+                agents.add(m.get("task_id"))
+            elif m.get("subtype") == "task_notification":
+                agents.discard(m.get("task_id"))
+            if m["type"] == "assistant" and not m.get("parent_tool_use_id"):
+                spoken += [b["text"] for b in m["message"]["content"] if b["type"] == "text"]
             if m["type"] == "control_request":
                 req, answer = m["request"], {"behavior": "deny", "message": "Not allowed in this session."}
+                if box:
+                    answer = {"behavior": "allow", "updatedInput": req.get("input", {})}
                 if req.get("tool_name") == "AskUserQuestion":
                     qs = req["input"]["questions"]
                     shown = "\n\n".join(q["question"] + "\n" + "\n".join(f"- {o['label']}: {o.get('description', '')}" for o in q["options"]) for q in qs)
-                    said = ask((texts[-1] + "\n\n" if texts else "") + shown, [q["question"] for q in qs])
+                    said = ask(("\n\n".join(spoken) + "\n\n" if spoken else "") + shown if box else (texts[-1] + "\n\n" if texts else "") + shown, [q["question"] for q in qs])
+                    spoken.clear()
                     answer = {"behavior": "allow", "updatedInput": {**req["input"], "answers": {q["question"]: a for q, a in zip(qs, said)}}}
                 send({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": answer}})
             elif m["type"] == "result":
@@ -144,8 +169,15 @@ def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra):
                     error = (text or m.get("subtype", "error"))[:300]
                     break
                 texts.append(text)
+                spoken.clear()
                 error = None
-                if replies < 4 and waiting(text):
+                pressed = press and press()
+                if pressed:
+                    error = "ended without a result"
+                    say(pressed)
+                elif agents:
+                    error = "ended without a result"
+                elif replies < most and waiting(text):
                     replies += 1
                     error = "ended without a result"
                     say(ask(text))
@@ -154,10 +186,21 @@ def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra):
     except BrokenPipeError:
         pass
     finally:
+        took = time.monotonic() - start - owner_time
         timer.cancel()
-        p.kill()
+        # The end of its input ends the session, so that its transcript is whole
+        last = threading.Timer(10, kill)
+        last.start()
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+        p.stdout.read()
+        last.cancel(), kill()
         p.wait()
-    return {"error": error, "seconds": time.monotonic() - start - owner_time, "usd": usd, "turns": turns, "text": "\n\n---\n\n".join(texts)}
+    if late:
+        error = f"stopped after {limit} s"
+    return {"session": ident, "error": error, "seconds": took, "usd": usd, "turns": turns, "text": "\n\n---\n\n".join(texts)}
 
 
 def code(folder):
