@@ -6,8 +6,9 @@ import { TARGETS, context, flags, load, shown } from './context'
 import type { Mode } from './context'
 import { answered, call, chapterOver, check, follow, forget, fresh, isCooking, isPending, isWaiting, keep, protect, rest, resume, served, stir, stirred, witness } from './cook'
 import { isOurs } from './guard'
-import { MARKS, NOW, dots } from './plan'
-import { boosted, buttons, ended, offer, offerCook, running, started, stepped, submitted, worked } from './deliver'
+import { PARTS, craft } from './craft'
+import { KINDS as WORK, MARKS, NOW, dots } from './plan'
+import { boosted, buttons, ended, isFilled, offer, offerCook, running, started, stepped, submitted, worked } from './deliver'
 import { UNAVAILABLE, trusted } from './owners'
 import { KINDS, TYPES, remember } from './memory'
 import type { Lesson } from './memory'
@@ -16,6 +17,7 @@ const SEARCH = 'mcp__skill-issue__search'
 const LOAD = 'mcp__skill-issue__load'
 const PLAN = 'mcp__skill-issue__plan'
 const CHECK = 'mcp__skill-issue__check'
+const CRAFT = 'mcp__skill-issue__craft'
 const REMEMBER = 'mcp__skill-issue__remember'
 const MAP = 'skill-issue-map'
 // These change no file of a project
@@ -234,6 +236,13 @@ export const register: Register = (on, options) => {
       isReadOnly: true,
     })
     await $.tool.register({
+      name: 'craft',
+      description: 'The work of /cook only: how one kind of work is done well. ask: what to ask the user and how to plan it. build: how to build it and how it should look. review: how to judge the finished result. break: how to look for what fails.',
+      inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: WORK }, part: { type: 'string', enum: PARTS } }, required: ['kind', 'part'] },
+      isDeferred: false,
+      isReadOnly: true,
+    })
+    await $.tool.register({
       name: 'check',
       description: 'The work of a /cook plan only: runs the approved check of one step, records the result and ticks the plan. "all" runs every passed check again. It also writes in the plan what the work learned.',
       inputSchema: {
@@ -289,7 +298,7 @@ export const register: Register = (on, options) => {
     forget()
     stir()
     // The person typed or said it: a report of a background task is no answer
-    if (e.origin?.kind === 'composer' || e.origin?.kind === 'bridge') answered()
+    if ((e.origin?.kind === 'composer' || e.origin?.kind === 'bridge') && !isFilled()) answered()
     await rest($)
     await drawGag($)
     await update($, run, () => ({ questions: 0 }))
@@ -329,6 +338,10 @@ export const register: Register = (on, options) => {
     const { text, project } = e as unknown as { text?: string; project?: string }
     return { result: text ? await keep($, text) : (await resume($, project ?? '')) || 'No unfinished project.' }
   }).catch(() => ({ result: 'plan failed: write the plan in the reply, as with the hooks off' }))
+  on('tool.call', { tool: CRAFT }, async ($, e) => {
+    const { kind = '', part = '' } = e as unknown as { kind?: string; part?: string }
+    return { result: await craft($, kind, part) }
+  }).catch(() => ({ result: 'craft failed: go on with your own judgment' }))
   on('tool.call', { tool: REMEMBER }, async ($, e) => ({ result: await remember($, e as unknown as Lesson) })).catch(() => ({ result: 'Not kept: the plugin could not write it.' }))
   // Anything that goes wrong here is no pass, and says what it was
   on('tool.call', { tool: CHECK }, async ($, e) => ({ result: await check($, e as unknown as Parameters<typeof check>[1]) })).catch((_, __, next) => ({ result: 'NOT RUN: the check tool failed, the step stays open. ' + String((next as unknown as { error?: { message?: string } }).error?.message ?? '').slice(0, 300) }))
@@ -447,7 +460,7 @@ export const register: Register = (on, options) => {
         <Box columnGap={2} flexWrap="wrap">
           <Text bold>{done?.cook ? (done.cook.isStarted ? 'Chapter ' + done.cook.chapter + ' of ' + done.cook.chapters : 'Ready to cook') : 'Prompt ready'}</Text>
           {buttons($, done as Ready).map(b => (
-            <Button key={b.key} plain hotkey={b.hotkey} label={b.label} onPress={b.run} />
+            <Button key={b.key} plain hotkey={b.hotkey} label={b.label} onPress={press => { void b.run(press).catch(() => $.ui.toast('That did not work: try again')) }} />
           ))}
         </Box>
       )

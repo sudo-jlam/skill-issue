@@ -4,14 +4,16 @@
 export type Step = { mark: ' ' | 'x' | '~' | '!'; name: string; kind: 'check' | 'look' | 'ask'; check: string }
 // risk: what a hidden mistake would cost here, in the planner's words; such a chapter gets a second pair of eyes
 export type Chapter = { name: string; steps: Step[]; risk?: string }
-export type Plan = { title: string; meta: Record<string, string>; needs: string[]; chapters: Chapter[]; strays: number }
+export type Plan = { title: string; meta: Record<string, string>; needs: string[]; told: Record<string, number>; chapters: Chapter[]; strays: number }
+// What is made decides what is asked, how it is built and how it is judged: a file of skills/cook/craft each
+export const KINDS = ['game', 'site', 'app', 'feature', 'audit', 'other']
 
 // How a step looks, everywhere it is drawn
 export const MARKS = { x: { sign: '✓', tone: 'done' }, '~': { sign: '◆', tone: 'done' }, '!': { sign: '!', tone: 'blocked' }, ' ': { sign: '○', tone: 'todo' } } as const
 export const NOW = '◉'
 
 export const parsePlan = (text: string): Plan => {
-  const plan: Plan = { title: '', meta: {}, needs: [], chapters: [], strays: 0 }
+  const plan: Plan = { title: '', meta: {}, needs: [], told: {}, chapters: [], strays: 0 }
   let section = ''
   for (const line of text.split(/\r?\n/)) {
     const h = line.match(/^(#{1,3}) +(.+?)\s*$/)
@@ -25,6 +27,7 @@ export const parsePlan = (text: string): Plan => {
     const meta = section === '' && line.match(/^([a-z]+):\s*(.*?)\s*$/)
     if (meta) plan.meta[meta[1] ?? ''] = meta[1] === 'folder' ? (meta[2] ?? '').replace(/(?<=.)\/+$/, '') : (meta[2] ?? '')
     if (section === 'needs' && /^- \S/.test(line)) plan.needs.push(line.slice(2).trim())
+    if (/^- \S/.test(line)) plan.told[section] = (plan.told[section] ?? 0) + 1
     const risk = section === 'chapters' && line.match(/^risk:\s*(.+?)\s*$/)?.[1]
     const chapter = plan.chapters.at(-1)
     if (risk && chapter) chapter.risk = risk
@@ -64,6 +67,20 @@ export const problems = (plan: Plan) => {
     // A pipe or "|| true" answers with the exit code of its last part
     ...steps.filter(s => s.kind === 'check' && hides(s.check)).map(s => 'the check of "' + s.name + '" can hide a failure (a pipe, "||", ";" or "&"): give a command that fails when the step fails'),
     ...steps.filter(s => s.name.length > 70).map(s => 'step name over 70 characters: "' + s.name.slice(0, 40) + '…"'),
+  ].filter(Boolean)
+}
+
+// What the builder and the reviewer, who never saw the conversation, would miss. Asked of a new plan only
+export const gaps = (plan: Plan) => {
+  const kind = plan.meta.kind ?? ''
+  const has = (section: string, least: number) => (plan.told[section] ?? 0) >= least
+  const hasScreen = ['game', 'site', 'app'].includes(kind)
+  return [
+    KINDS.includes(kind) ? '' : '"kind:" must be one of ' + KINDS.join(', '),
+    has('what you said', 1) ? '' : 'no "## What you said": one line for each answer of the user, in their words',
+    !hasScreen || has('look', 4) ? '' : '"## Look" needs at least 4 lines: reference, colours as values, typefaces by name, movement, the detail people remember',
+    kind === 'audit' || has('good when', 3) ? '' : '"## Good when" needs at least 3 sentences someone can judge by using the result',
+    !hasScreen || plan.chapters.some(c => c.steps.some(s => s.kind === 'look')) ? '' : 'no "look:" step: a result with a screen is also judged by eye',
   ].filter(Boolean)
 }
 
@@ -113,43 +130,39 @@ export const dots = (chapters: Chapter[], width: number): Dots => {
   return out
 }
 
-// A review costs, so only where it pays: a chapter where a hidden mistake is dear, one that nothing tested, and the
-// end of a long project
-export const reviewed = (plan: Plan, from: number, to: number) =>
-  plan.chapters.flatMap((c, i) => {
-    if (i < from || i > to) return []
-    // Choosing a look needs no reviewer, a result nobody tested does
-    const isBlind = c.steps.some(s => s.kind === 'look') && !c.steps.some(s => s.kind === 'check')
-    const isEnd = i === plan.chapters.length - 1 && plan.chapters.length >= 3
-    return c.risk || isBlind || isEnd ? [{ at: i, why: c.risk ? 'risk: ' + c.risk : isBlind ? 'nothing in it was tested by a command' : 'the whole project, end to end' }] : []
-  })
+// Someone tries to break a chapter where a hidden mistake is dear. The finished result gets its own review, always
+export const risky = (plan: Plan, from: number, to: number) => plan.chapters.flatMap((c, i) => (i >= from && i <= to && c.risk ? [{ at: i, why: c.risk }] : []))
 
-// The prompt is the plugin's own text: what changes from one project to the next is in the plan
+// The prompt is the plugin's own text: what changes from one project to the next is in the plan, and how work of its
+// kind is done well comes from the `craft` tool
 export const goal = (plan: Plan, path: string, hasStops: boolean) => {
   const at = Math.max(0, current(plan))
-  const todo = (hasStops ? [plan.chapters[at]] : plan.chapters.slice(at)).flatMap(c => c?.steps ?? []).filter(s => s.mark === ' ').length
+  const last = hasStops ? at : plan.chapters.length - 1
+  const isEnd = last === plan.chapters.length - 1
+  const todo = plan.chapters.slice(at, last + 1).flatMap(c => c.steps).filter(s => s.mark === ' ').length
   const isFresh = plan.chapters.every(c => c.steps.every(s => s.mark === ' '))
   const scope = hasStops ? 'chapter ' + (at + 1) + ' ("' + (plan.chapters[at]?.name ?? '') + '")' : 'every chapter'
-  const eyes = reviewed(plan, at, hasStops ? at : plan.chapters.length - 1)
+  const folder = plan.meta.folder ?? '~'
+  const kind = KINDS.includes(plan.meta.kind ?? '') ? plan.meta.kind : 'other'
+  const dear = risky(plan, at, last)
   return [
-    '/goal Every step of ' + scope + ' in ' + path + ' was answered PASS, SEEN or BLOCKED by mcp__skill-issue__check in this conversation or before it, and the last call of that tool, with step "all", failed nothing. Or stop after ' + (todo * 4 + 4) + ' turns, or as soon as only an answer from the user can move it on.',
+    '/goal Every step of ' + scope + ' in ' + path + ' was answered PASS, SEEN or BLOCKED by mcp__skill-issue__check in this conversation or before it, ' + (isEnd ? 'new subagents that did not build it used the finished result, twice, and what they found is repaired or named with the reason, ' : '') + 'and the last call of that tool, with step "all", failed nothing. Or stop after ' + (todo * 4 + (isEnd ? 16 : 4)) + ' turns, or as soon as only an answer from the user can move it on.',
     '',
-    'Read the whole plan first: it holds the decisions, the assumptions and what you must not do. The project is in ' + (plan.meta.folder ?? '~') + '; create the folder if it is missing.' + (isFresh ? '' : ' This work was stopped before: call `mcp__skill-issue__check` with step "all", and look at `git status`, before you go on.'),
+    'Read the whole plan, then call `mcp__skill-issue__craft` with kind "' + kind + '" and part "build". "What you said" and "Look" come before your own taste, and "Good when" is how the result is judged. The project is in ' + folder + '; create the folder if it is missing.' + (isFresh ? '' : ' Part of it is done: call `mcp__skill-issue__check` with step "all", and look at `git status`, before you go on.'),
     '',
-    '- Work on ' + scope + (hasStops ? ' only, and leave the later ones for the user to start.' : '.') + ' Take the first open step, build it, commit, then call `mcp__skill-issue__check` with its number ("' + (at + 1) + '.1"). The tool runs the check the user approved and ticks the plan. Never tick a box or change a check yourself.',
-    '- For a "look" step, open the real result, look at it, and pass what you saw as `note`. For an "ask" step, ask with AskUserQuestion and pass the answer: without a real one the tool refuses.',
-    '- When the last step is done, call the tool with step "all": it runs every passed check again. Repair what broke.',
-    ...(eyes.length > 0
-      ? ['- Before that last call, get a review of ' + eyes.map(e => 'chapter ' + (e.at + 1) + ' (' + e.why + ')').join(', ') + ': start one new subagent for each, one after the other, with the path of the plan, the chapter, the folder and the commit the chapter started from, and none of your own opinion of the work. Its brief: "Try to break what this chapter promises. Change nothing in the project; put trials in a temporary folder. Report only what you reproduced: the command, what you expected, what came out. Look for what this person would really meet in the first weeks, on this machine: a wrong total, something lost, something seen by the wrong person, a rule of the plan not kept. Leave out what nobody types (thousands of digits, broken bytes), other machines and speed on huge data. The 3 worst at most, the worst first. No remarks on style. Nothing found is a good answer." Run each command it gives yourself: one that really fails is a bug, so write a test for it and repair it. One review each, no second round; what is left goes in your last message.']
-      : []),
-    '- Work on a branch, not on main, and give its name to the tool as `branch`. The plan file is the plugin\'s: never edit it yourself, everything goes through the tool.',
-    '- Never weaken, skip or delete a check or a test to make it pass. After two failures for the same reason, try another way once, then call the tool with `blocked` and one line saying why, and go on with what does not depend on it.',
-    '- Something under Needs is missing: ask for it once with AskUserQuestion. No answer: the steps that need it are blocked.',
+    '- The user expects work they would be proud to show, and is not there to help. A mode of this session that wants the smallest version is about the code, never about what they get.',
+    '- Work on ' + scope + (hasStops ? ' only, and leave the later ones for the user to start.' : ', without stopping between two.') + ' Take the first open step, build it, commit, then call `mcp__skill-issue__check` with its number ("' + (at + 1) + '.1"). The tool runs the check the user approved and ticks the plan. Never tick a box or change a check yourself.',
+    '- For a "look" step, open the real result, compare it with "Look", repair what is weak, and pass what you saw as `note`. For an "ask" step, ask with AskUserQuestion and pass the answer.',
+    ...(dear.length > 0 ? ['- After ' + dear.map(d => 'chapter ' + (d.at + 1) + ' (risk: ' + d.why + ')').join(', ') + ', start one new subagent for each: "Call mcp__skill-issue__craft with kind ' + kind + ' and part break, and follow it", with the plan, the chapter, the folder and the commit the chapter started from. Run what it reports yourself: what really fails gets a test and a repair.'] : []),
+    ...(isEnd ? ['- When the last step is done, start a new subagent with only this: "Call mcp__skill-issue__craft with kind ' + kind + ' and part review, and follow it. Plan: ' + path + '. Folder: ' + folder + '", and none of your opinion. Make its repairs, what changes the impression most first, unless one goes against the plan. Then a second new subagent, the same way, with the list of the first one to verify, and repair again.'] : []),
+    '- Last, call the check tool with step "all": it runs every passed check again. Repair what broke.',
+    '- Work on a branch, not on main, and give its name to the tool as `branch`. The plan file is the plugin\'s: never edit it yourself.',
+    '- Never weaken, skip or delete a check or a test to make it pass. After two failures for the same reason, try another way once, then call the tool with `blocked` and one line saying why, and go on with what does not depend on it. Something under Needs is missing: do the rest first, then ask once.',
     '- Ask before you push, publish, deploy, pay, send, install outside the project, or delete anything you did not create. Never show or commit a secret.',
-    '- A decision the plan does not settle: take the simplest one that can be undone, and give it to the tool as `decision`, with its reason, in one line.',
-    '- When there is a screen, save a real screenshot of the result, never a drawn one, as ' + path.replace(/\.md$/, '') + '-' + (at + 1) + '.png, or in the project when that folder is closed to you, and give its path to the tool as `shot`. Give it `start` (the command that opens the result) and `try` (one thing to try now) as well, with the last step of a chapter.',
+    '- What the plan does not settle: take what fits "What you said" best and can be undone, and give it to the tool as `decision`, with its reason, in one line.',
+    '- With the last step of a chapter give the tool `start` (one command that opens the result from nothing), `try` (one thing to try now) and, when there is a screen, `shot`: a real screenshot saved as ' + path.replace(/\.md$/, '') + '-' + (last + 1) + '.png. Stop every server and watcher you started before your last message.',
     '',
-    'End with three short things the user can try now, the screenshot as a link when there is one, then what is blocked or was not checked. Plain words, no file list, a light touch of humour at most, none when something failed. Everything the user reads, questions and their options included, is in the language of the plan.',
+    'End with how to open it, three short things to try now, the screenshot as a link, then what is blocked, left out or was not checked. Plain words, no file list. Everything the user reads is in the language of the plan.',
   ].join('\n')
 }
 

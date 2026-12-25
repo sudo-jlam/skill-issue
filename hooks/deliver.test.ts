@@ -69,7 +69,7 @@ test('a herdr tab opens in this session space, right after its tab', () => {
 })
 
 const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr = false, exists = [] as string[] } = {}) => {
-  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], from: [] as (string | undefined)[], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], clock: undefined as unknown as ReturnType<typeof mock.clock> }
+  const w = { rows, files: new Map<string, string>(exists.map(p => [p, 'old'])), filled: [] as string[], copied: [] as string[], ran: [] as string[][], from: [] as (string | undefined)[], commands: [] as string[], loaded: [] as any[], cwd: '/home/me/Git/dock', box: [] as string[], isShut: false, clock: undefined as unknown as ReturnType<typeof mock.clock> }
   w.clock = mock.clock(on, { now: Date.parse('2026-12-22T02:35:00Z') })
   on('session.cwd', () => ({ value: w.cwd }))
   on('prompt.read', () => ({ value: { text: w.box.shift() ?? '', cursor: 0 } }))
@@ -81,7 +81,11 @@ const world = (on: any, { rows = [] as { role: string; text: string }[], isHerdr
     if (e.path.endsWith('catalog.md')) return { value: CATALOG }
     throw new Error('ENOENT')
   })
-  on('fs.write', (_: any, e: any) => (w.files.set(e.path, e.text), { value: undefined }))
+  on('fs.write', (_: any, e: any) => {
+    if (w.isShut && e.path.includes('/plans/')) throw new Error('EACCES')
+    w.files.set(e.path, e.text)
+    return { value: undefined }
+  })
   on('store.keys', () => ({ value: [] }))
   on('session.id', () => ({ value: 's' }))
   on('session.messages', () => ({ value: w.rows }))
@@ -171,7 +175,7 @@ test('New session opens a terminal, or a tab in herdr', async ($, on) => {
   const w = world(on)
   await run($, w)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  await ui.press({ key: 'launch' })
+  await tap(ui, w, 'launch')
   await ui.unmount()
   const argv = w.ran.at(-1) ?? []
   expect(argv[1]).toContain('scripts/launch.sh')
@@ -184,7 +188,7 @@ test('in herdr the prompt goes to the new tab as its task', async ($, on) => {
   const w = world(on, { isHerdr: true })
   await run($, w)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  await ui.press({ key: 'launch' })
+  await tap(ui, w, 'launch')
   await ui.unmount()
   const made = w.ran.find(a => a[2] === 'tab.new') ?? []
   expect(made).toContain('/home/me/Git/dock')
@@ -221,9 +225,10 @@ test('a delivery writes the plan of a loop, and keeps the file that was there', 
   expect(w.files.get('/home/me/.claude/plans/x.md.bak')).toBe('old')
 })
 
-test('only what is safe to press by accident has a digit, the best choice first', () => {
+test('every button but Install has a digit, the best choice first', () => {
   const of = (r: object) => buttons({} as any, { text: 'x', path: '/d/x.md', name: 'x', ...r }).map(b => [b.hotkey, b.key].filter(Boolean).join(' '))
-  expect(of({ folder: '~', skill: 'a/b/c' })).toEqual(['1 here', '2 copy', '3 improve', 'launch', 'install'])
+  expect(of({ folder: '~', skill: 'a/b/c' })).toEqual(['1 here', '2 copy', '3 improve', '4 launch', 'install'])
+  expect(of({ folder: '~/other', isElsewhere: true })).toEqual(['1 copy', '2 improve', '3 launch'])
   expect(of({ isAppNamed: true })).toEqual(['1 copy', '2 improve', '3 here'])
   expect(of({ isAppNamed: false })).toEqual(['1 here', '2 copy', '3 improve'])
 })
@@ -268,11 +273,33 @@ test('a prompt for another project is not offered here', async ($, on) => {
   expect(await has($, 'here')).toBe(true)
 })
 
-test('Here keeps plan mode', async ($, on) => {
+test('a prompt that only plans opens a new session, where plan mode is sure', async ($, on) => {
   const w = world(on)
   await run($, w, { reply: REPLY.replace('--effort high', '--permission-mode plan') })
-  await press($, w, 'here')
-  expect(w.filled).toEqual(['/plan ' + TEXT])
+  expect(await has($, 'here')).toBe(false)
+  await press($, w, 'launch')
+  expect(w.ran.at(-1)?.[2]).toContain("--permission-mode 'plan'")
+})
+
+test('a block that names its language inside the prompt does not end it', () => {
+  const text = 'Run this:\n```sh\nnpm test\n```\nNever push.'
+  expect(parse('```\n' + text + '\n```\n`cd ~ && claude -n "X"`')?.text).toBe(text)
+  expect(blocks('```sh\na\n```\n```sh\nb\n```').map(b => b.text)).toEqual(['a', 'b'])
+})
+
+test('the end of a background task leaves the buttons', async ($, on) => {
+  const w = world(on)
+  await run($, w)
+  await $.prompt.submit({ text: 'done', wait: false, origin: { kind: 'task-notification' } } as any)
+  expect(await has($, 'copy')).toBe(true)
+})
+
+test('a plan that cannot be written starts nothing', async ($, on) => {
+  const w = world(on)
+  w.isShut = true
+  await run($, w, { reply: 'Plan file: `~/.claude/plans/x.md`\n```\n- [ ] one\n```\n```\nRead the plan.\n```\n`cd ~ && claude -n "X"`' })
+  await press($, w, 'launch')
+  expect(w.ran.some(a => a[1]?.includes('launch.sh'))).toBe(false)
 })
 
 test('a prompt changed in the next message has its buttons, and Here takes both rounds out', async ($, on) => {

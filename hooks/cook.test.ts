@@ -1,14 +1,29 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { isTest, onlyAdds, weakens } from './guard'
-import { boxes, current, dots, goal, nextStep, parsePlan, problems, reviewed, tree } from './plan'
+import { boxes, current, dots, gaps, goal, nextStep, parsePlan, problems, risky, tree } from './plan'
 
 const PLAN = `# Habit tracker
+kind: app
 folder: ~/habits
 branch:
 stops: chapter
 start: npm start
 try: tick a habit
 shot:
+
+## What you said
+- in bed, one thumb
+
+## Look
+- reference: Things 3
+- colour: #1c1c1e owns it, #ff9f0a answers
+- type: Inter Tight
+- remembered for: the tick that rolls
+
+## Good when
+- a tick takes one second
+- the week is read at a glance
+- it feels calm
 
 ## Needs
 - your phone, for 1.2
@@ -83,8 +98,10 @@ test('the prompt covers one chapter, or all of them, under the /goal limit', () 
   const one = goal(plan, '~/.claude/plans/habit-tracker.md', true)
   expect(one.startsWith('/goal Every step of chapter 1 ("A habit can be ticked")')).toBe(true)
   expect(one).toContain('stop after 12 turns')
-  expect(goal(plan, 'x.md', false)).toContain('every chapter')
-  expect(one.length).toBeLessThan(4000)
+  expect(one).toContain('kind "app" and part "build"')
+  const whole = goal(parsePlan(PLAN.replace('### 1. A habit can be ticked', '### 1. A habit can be ticked\nrisk: people pay here')), '~/.claude/plans/habit-tracker.md', false)
+  expect(whole).toContain('every chapter')
+  for (const text of [one, whole]) expect(text.length).toBeLessThan(8000)
 })
 
 test('the boxes follow the record, and only under Chapters', () => {
@@ -106,9 +123,10 @@ test('adding cases to a test is free, weakening one is not', () => {
   expect(onlyAdds(was, '')).toBe(false)
 })
 
+let clock: ReturnType<typeof mock.clock>
 const world = (on: any, answer: () => any = () => ({ result: {}, text: 'ok' })) => {
-  const w = { files: new Map<string, string>(), store: new Map<string, any>(), filled: [] as string[], ran: [] as string[], opened: [] as any[], bash: { result: {}, text: 'ok' } as any, isShut: false, changed: '', isGitDown: false, says: 'Yes, go on', asked: [] as string[], called: [] as string[], cwd: '/home/me/habits', answer }
-  mock.clock(on, { now: Date.parse('2026-12-23T20:00:00Z') })
+  const w = { files: new Map<string, string>(), store: new Map<string, any>(), filled: [] as string[], ran: [] as string[], opened: [] as any[], bash: { result: {}, text: 'ok' } as any, isShut: false, changed: '', isGitDown: false, says: 'Yes, go on', asked: [] as string[], called: [] as string[], cwd: '/home/me/habits', answer, shipped: undefined as ((path: string) => string | undefined) | undefined }
+  clock = mock.clock(on, { now: Date.parse('2026-12-23T20:00:00Z') })
   on('session.cwd', () => ({ value: w.cwd }))
   on('session.id', () => ({ value: 's' }))
   on('session.messages', () => ({ value: [] }))
@@ -116,8 +134,9 @@ const world = (on: any, answer: () => any = () => ({ result: {}, text: 'ok' })) 
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
   on('env.get', (_: any, e: any) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }))
   on('process.run', (_: any, e: any) => ({ value: { exitCode: w.isGitDown && e.argv[0] === 'git' ? 128 : 0, stdout: e.argv.includes('rev-parse') ? 'abc1234\n' : e.argv.includes('ls-tree') ? w.changed.split('\n').filter(Boolean).map(f => '100644 blob aaa\t' + f + '\0').join('') : e.argv.includes('show') ? 'assert add(1) == 1\n' : '', stderr: '' } }))
-  on('fs.exists', (_: any, e: any) => ({ value: w.files.has(e.path) || e.path === '/home/me/habits' }))
+  on('fs.exists', (_: any, e: any) => ({ value: w.files.has(e.path) || !!w.shipped || e.path === '/home/me/habits' }))
   on('fs.read', (_: any, e: any) => {
+    if (w.shipped) return { value: w.shipped(e.path) }
     if (w.files.has(e.path)) return { value: w.files.get(e.path) }
     throw new Error('ENOENT')
   })
@@ -152,12 +171,17 @@ const cook = ($: any, request: string) => $.skill.prompt({ skill: 'skill-issue:c
 const over = ($: any) => $.turn.complete({ answer: '', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't' })
 const plan = async ($: any, text = PLAN) => JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__plan', text }))
 const check = async ($: any, input: object) => JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__check', ...input }))
+// A press by digit waits a moment for more typing
+const tap = async (ui: any, key: string) => {
+  const done = ui.press({ key })
+  for (let i = 0; i < 5; i++) await clock.advance(100)
+  await done
+}
 const press = async ($: any, key: string) => {
   const ui = await $.ui.mount(BAND)
-  await ui.press({ key })
+  await tap(ui, key)
   await ui.unmount()
 }
-// Cooked, approved without stops of the digit wait: the button without a digit starts the first chapter
 const started = async ($: any) => {
   await type($)
   await cook($, 'a habit tracker')
@@ -293,7 +317,7 @@ test('the line follows the work, Map opens the whole project, and a finished cha
   await over($)
   ui = await $.ui.mount(BAND)
   expect(await ui.find({ type: 'Text', text: /Chapter 2 of 2/ })).toBeDefined()
-  await ui.press({ key: 'launch' })
+  await tap(ui, 'launch')
   await ui.unmount()
   expect([...w.files].find(([p]) => p.startsWith('/data/prompts/cook-'))?.[1]).toContain('/goal Every step of chapter 2')
 })
@@ -453,14 +477,72 @@ test('a check that hides a failure is refused, quotes left alone', () => {
   for (const c of ['npm run build && npm test', 'node -e "a(); b() || c()"', 'npm test 2>&1']) expect(bad(c)).toBe(0)
 })
 
-test('a review comes where it pays: a risk, nothing tested, or the end of a long project', () => {
+test('the finished result is always reviewed, a chapter only for its risk', () => {
   const p = parsePlan(PLAN)
-  expect(goal(p, 'x.md', true)).not.toContain('get a review')
-  const risky = parsePlan(PLAN.replace('### 1. A habit can be ticked', '### 1. A habit can be ticked\nrisk: people pay here'))
-  expect(goal(risky, 'x.md', true)).toContain('chapter 1 (risk: people pay here)')
-  expect(problems(risky)).toEqual([])
-  const long = parsePlan(PLAN + '\n### 3. The end\n- [ ] All of it | check: npm test\n')
-  expect(reviewed(long, 0, 2).map(r => r.at)).toEqual([2])
+  expect(goal(p, 'x.md', true)).not.toContain('part review')
+  expect(goal(p, 'x.md', false)).toContain('part review')
+  expect(goal(p, 'x.md', false)).not.toContain('part break')
+  const dear = parsePlan(PLAN.replace('### 1. A habit can be ticked', '### 1. A habit can be ticked\nrisk: people pay here'))
+  expect(goal(dear, 'x.md', true)).toContain('chapter 1 (risk: people pay here)')
+  expect(problems(dear)).toEqual([])
+  expect(risky(dear, 1, 1)).toEqual([])
+})
+
+test('a new plan says what the user said, how it looks and when it is good', () => {
+  expect(gaps(parsePlan(PLAN))).toEqual([])
+  const without = (from: string, to = '') => gaps(parsePlan(PLAN.replace(from, to))).join()
+  expect(without('- in bed, one thumb')).toContain('What you said')
+  expect(without('- type: Inter Tight\n')).toContain('Look')
+  expect(without('- it feels calm\n')).toContain('Good when')
+  expect(without('kind: app', 'kind: thing')).toContain('kind:')
+  // A script has no look
+  expect(gaps(parsePlan(PLAN.replace('kind: app', 'kind: other').replace('- type: Inter Tight\n', '')))).toEqual([])
+})
+
+test('a turn cut short after the plan was kept loses nothing', async ($, on) => {
+  world(on)
+  await type($)
+  await cook($, 'a habit tracker')
+  await plan($)
+  // Escape: no end of the turn, only a new message
+  await type($, 'sorry, go on')
+  await over($)
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ key: 'here' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the prompt a button filled in is no answer to a step', async ($, on) => {
+  const w = world(on)
+  await started($)
+  await check($, { step: '1.1' })
+  await check($, { step: '1.2', note: 'fine' })
+  await over($)
+  await press($, 'here')
+  await type($, w.filled.at(-1))
+  await $.tool.call({ tool: 'Read', file_path: FILE })
+  expect(await check($, { step: '2.1', note: 'version B' })).toContain('NOT YET')
+})
+
+test('stops between chapters are a choice', async ($, on) => {
+  const w = world(on)
+  await type($)
+  await cook($, 'a habit tracker')
+  await plan($, PLAN.replace('stops: chapter', 'stops: none'))
+  await over($)
+  await press($, 'parts')
+  expect(w.files.get(FILE)).toContain('stops: chapter')
+  expect(w.filled.at(-1)).toContain('/goal Every step of chapter 1')
+})
+
+test('each part of the craft comes alone', async ($, on) => {
+  const w = world(on)
+  const craft = async (kind: string, part: string) => ((await $.tool.call({ tool: 'mcp__skill-issue__craft', kind, part } as any)) as any).result as string
+  w.shipped = path => (path.endsWith('game.md') ? '# Game\n\n## Ask\n\nasks\n\n## Plan\n\nplans\n\n## Build\n\nbuilds\n\n## Review\n\nplays' : path.split('/').pop())
+  expect(await craft('game', 'ask')).toBe('## Ask\n\nasks\n\n## Plan\n\nplans\n\n<unsaid>\nunsaid.md\n</unsaid>')
+  expect(await craft('game', 'build')).toBe('## Build\n\nbuilds\n\nlook.md')
+  expect(await craft('game', 'review')).toBe('review.md\n\n## Review\n\nplays')
+  expect(await craft('game', 'break')).toBe('break.md')
 })
 
 test('a new case named todo is no weaker test, a return put in an old one is', () => {
@@ -599,7 +681,7 @@ test('an "ask" step needs a real answer', async ($, on) => {
   const w = world(on)
   await type($)
   await cook($, 'x')
-  await plan($, PLAN.replace(/(Readable on your phone) \| look: .*/, '$1 | ask: Which look?'))
+  await plan($, PLAN.replace(/(Readable on your phone) \| look: .*/, '$1 | ask: Which look?').replace('kind: app', 'kind: other'))
   await over($)
   await press($, 'launch')
   await $.tool.call({ tool: 'Read', file_path: FILE })
@@ -678,7 +760,7 @@ test('a report of a background task answers no question', async ($, on) => {
   world(on)
   await type($)
   await cook($, 'x')
-  await plan($, PLAN.replace(/(Readable on your phone) \| look: .*/, '$1 | ask: Which look?'))
+  await plan($, PLAN.replace(/(Readable on your phone) \| look: .*/, '$1 | ask: Which look?').replace('kind: app', 'kind: other'))
   await over($)
   await press($, 'launch')
   await $.tool.call({ tool: 'Read', file_path: FILE })
@@ -724,7 +806,7 @@ test('one question for two choices settles both, even after the plan was read ag
   world(on)
   await type($)
   await cook($, 'x')
-  await plan($, PLAN.replace(/(Readable on your phone) \| look: .*/, '$1 | ask: Which look?'))
+  await plan($, PLAN.replace(/(Readable on your phone) \| look: .*/, '$1 | ask: Which look?').replace('kind: app', 'kind: other'))
   await over($)
   await press($, 'launch')
   await $.tool.call({ tool: 'Read', file_path: FILE })

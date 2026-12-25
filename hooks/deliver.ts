@@ -33,18 +33,26 @@ let answer = ''
 type Boost = Pick<Ready, 'effort' | 'model'>
 let next: (Boost & { text: string }) | undefined
 let boost: Boost | undefined
+// The message is the prompt a button filled in, not something the person says
+export const isFilled = () => boost !== undefined
 export const boosted = () => ({ ...(boost?.effort ? { effort: boost.effort as 'high' } : {}), ...(boost?.model ? { model: boost.model } : {}) })
 
 type Block = { text: string; start: number; end: number }
-// Every closed fenced block of a reply. A fence closes on one at least as long, so a block can hold shorter fences.
+// Every closed fenced block of a reply. A fence closes on one at least as long, so a block can hold shorter fences. One
+// of the same length that names a language opens a block inside, as models write it
 export const blocks = (reply: string) => {
   const found: Block[] = []
   let open: { fence: string; from: number; start: number } | undefined
+  let depth = 0
   let at = 0
   for (const line of reply.split('\n')) {
     const m = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
     if (!open) {
       if (m) open = { fence: m[1] ?? '', from: at + line.length + 1, start: at }
+    } else if (m && m[1] === open.fence && m[2]?.trim()) {
+      depth++
+    } else if (m && m[1]?.[0] === open.fence[0] && (m[1]?.length ?? 0) >= open.fence.length && !m[2]?.trim() && depth > 0) {
+      depth--
     } else if (m && m[1]?.[0] === open.fence[0] && (m[1]?.length ?? 0) >= open.fence.length && !m[2]?.trim()) {
       found.push({ text: reply.slice(open.from, Math.max(open.from, at - 1)).trim(), start: open.start, end: at + line.length })
       open = undefined
@@ -128,6 +136,8 @@ export async function submitted($: EngineInterface, e: PromptSubmitInput) {
     before = carried = undefined
     return
   }
+  // The report of a background task is not the person turning to something else
+  if (e.origin?.kind === 'task-notification') return
   await update($, ready, () => null)
   isOurs = false
   answer = ''
@@ -202,6 +212,9 @@ export async function offer($: EngineInterface, reply: string) {
   await update($, ready, () => ({ ...found, path, isAppNamed, isElsewhere }))
 }
 
+// The plan an earlier press wrote
+let written: { path: string; text: string } | undefined
+
 type Press = { surface: 'terminal' | 'desktop' | 'mobile' | 'vscode' }
 
 async function copy($: EngineInterface, text: string, { surface }: Press, said: string) {
@@ -210,20 +223,26 @@ async function copy($: EngineInterface, text: string, { surface }: Press, said: 
 }
 
 // Pressing a delivery approves the plan shown above it. A file already there is kept beside the new one.
+// False: the plan is nowhere on the disk, so nothing that reads it may start
 async function savePlan($: EngineInterface, r: Ready) {
-  if (!r.plan) return
+  if (!r.plan) return true
   const path = await absolute($, r.plan.path)
-  if (!path) return $.ui.toast('Plan not saved: copy it from the reply to ' + r.plan.path)
   const text = r.plan.text + '\n'
   try {
+    if (!path) throw new Error('no home folder')
     if (await $.fs.exists(path)) {
       const old = await $.fs.read(path)
-      if (old === text) return
-      await $.fs.write(path + '.bak', old)
+      // Written by an earlier press: the work may have ticked it since
+      if (old === text || (written?.path === path && written.text === text)) return true
+      const isKept = await $.fs.exists(path + '.bak')
+      await $.fs.write(path + (isKept ? '.' + (await $.clock.now()) : '') + '.bak', old)
     }
     await $.fs.write(path, text)
+    written = { path, text }
+    return true
   } catch {
-    $.ui.toast('Plan not saved: copy it from the reply to ' + r.plan.path)
+    $.ui.toast('The plan could not be written to ' + r.plan.path + ': nothing was started')
+    return false
   }
 }
 
@@ -242,13 +261,15 @@ async function clearRun($: EngineInterface) {
 }
 
 async function here($: EngineInterface, r: Ready, press: Press) {
-  await savePlan($, r)
-  await clearRun($)
+  if (!(await savePlan($, r))) return
+  // Between two chapters the person may have said what they want next
+  if (!r.cook?.isStarted) await clearRun($)
   // /effort and /model would save a new default for every later session: this turn alone gets them
-  const text = (r.isPlanMode ? '/plan ' : '') + r.text
+  const { text } = r
   next = { text, effort: r.effort, model: r.model }
   const box = await $.prompt.fill({ text })
   if (!box.isFilled) await copy($, text, press, 'Copied: paste it in the box')
+  else $.ui.toast('Press Enter to start')
   await update($, ready, () => null)
 }
 
@@ -269,7 +290,7 @@ async function herdr($: EngineInterface, r: Ready, folder: string) {
 }
 
 async function launch($: EngineInterface, r: Ready, press: Press) {
-  await savePlan($, r)
+  if (!(await savePlan($, r))) return
   const folder = await absolute($, r.folder ?? '~')
   // A new terminal does not always find claude: this session's PATH does
   const claude = (await $.process.run(['sh', '-c', 'command -v claude']).catch(() => undefined))?.stdout.trim()
@@ -323,46 +344,50 @@ function cookButtons($: EngineInterface, r: Ready) {
   // A long conversation reads everything again at each step: a big project goes on in a new one
   const isBig = (r.cook?.chapters ?? 0) >= 4 && !!r.cook?.isStarted
   const canRunHere = !r.isElsewhere && !isBig
-  const go = async (press: Press, how: { noStops?: boolean; isNew?: boolean }) => {
-    const wanted = await approve($, r, !!how.noStops)
+  const go = async (press: Press, how: { stops?: 'none' | 'chapter'; isNew?: boolean }) => {
+    const wanted = await approve($, r, how.stops)
     if (!wanted) return
     if (canRunHere && !how.isNew) {
       await here($, wanted, press)
-      $.ui.toast('Press Enter to start')
     } else {
       await launch($, wanted, press)
       await leave($)
     }
   }
-  return [
-    { key: 'here', label: r.cook?.isStarted ? 'Continue' : 'Start', hotkey: '1' as string | undefined, run: async (press: Press) => { if (!(await isTyping($, 1))) await go(press, {}) } },
-    ...(r.cook?.hasMore ? [{ key: 'full', label: 'No stops', hotkey: undefined, run: (press: Press) => go(press, { noStops: true }) }] : []),
-    ...(canRunHere ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: (press: Press) => go(press, { isNew: true }) }] : []),
-  ]
+  return digits($, [
+    { key: 'here', label: r.cook?.isStarted ? 'Continue' : 'Start', run: press => go(press, {}) },
+    ...(canRunHere ? [{ key: 'launch', label: 'New session', run: (press: Press) => go(press, { isNew: true }) }] : []),
+    ...(r.cook?.hasMore ? [r.cook.hasStops ? { key: 'full', label: 'No stops', run: (press: Press) => go(press, { stops: 'none' }) } : { key: 'parts', label: 'Stop after each chapter', run: (press: Press) => go(press, { stops: 'chapter' }) }] : []),
+  ])
 }
 
-// The best one first. What opens a session or installs has no digit.
+type Choice = { key: string; label: string; run: (press: Press) => Promise<unknown> }
+// Each button by its place in the row. A digit that starts a sentence is caught by isTyping
+function digits($: EngineInterface, all: Choice[]) {
+  return all.map((b, i) => ({
+    ...b,
+    hotkey: String(i + 1) as string | undefined,
+    run: async (press: Press) => {
+      if (!(await isTyping($, i + 1))) await b.run(press)
+    },
+  }))
+}
+
+// The best one first. Only what installs has no digit.
 export function buttons($: EngineInterface, r: Ready) {
   if (r.cook) return cookButtons($, r)
-  const canRunHere = !r.isNewOnly && !r.isElsewhere && !(r.isPlanMode && r.text.startsWith('/'))
+  // In a wide window "/plan" may open a side panel and keep the permissions, so Claude could edit while it plans
+  const canRunHere = !r.isNewOnly && !r.isElsewhere && !r.isPlanMode
   const inPlace = { key: 'here', label: r.folder ? 'Here' : 'Do it here', run: (press: Press) => here($, r, press) }
   // A lesson or a letter with no app named: the Claude already open can write it
   const isFirst = !r.folder && r.isAppNamed === false
-  const digits = [
-    ...((r.folder && canRunHere) || isFirst ? [inPlace] : []),
-    { key: 'copy', label: 'Copy', run: async (press: Press) => (await savePlan($, r), copy($, r.text, press, 'Copied')) },
-    { key: 'improve', label: 'Improve', run: () => improve($) },
-    ...(r.folder || isFirst ? [] : [inPlace]),
-  ]
   return [
-    ...digits.map((b, i) => ({
-      ...b,
-      hotkey: String(i + 1) as string | undefined,
-      run: async (press: Press) => {
-        if (!(await isTyping($, i + 1))) await b.run(press)
-      },
-    })),
-    ...(r.folder ? [{ key: 'launch', label: 'New session', hotkey: undefined, run: (press: Press) => launch($, r, press) }] : []),
+    ...digits($, [
+      ...((r.folder && canRunHere) || isFirst ? [inPlace] : []),
+      { key: 'copy', label: 'Copy', run: async press => { if (await savePlan($, r)) await copy($, r.text, press, 'Copied') } },
+      { key: 'improve', label: 'Improve', run: () => improve($) },
+      ...(r.folder ? [{ key: 'launch', label: 'New session', run: (press: Press) => launch($, r, press) }] : isFirst ? [] : [inPlace]),
+    ]),
     ...(r.skill ? [{ key: 'install', label: 'Install ' + r.skill.split('/').pop(), hotkey: undefined, run: () => install($, r) }] : []),
   ]
 }

@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Dish, Ready } from '../types'
 import { agrees, guard, head, isTest, loose, restart, review } from './guard'
 import { absolute, inside, shellPath, slug } from './lib'
-import { blocked, boxes, current, factsOf, goal, isOver, nextStep, noted, numbered, parsePlan, problems, reopened, tree } from './plan'
+import { blocked, boxes, current, factsOf, gaps, goal, isOver, nextStep, noted, numbered, parsePlan, problems, reopened, tree } from './plan'
 import type { Facts, Plan, Step } from './plan'
 
 const dish = atom({ plugin: 'skill-issue', key: 'dish' } as const, null as Dish | null)
@@ -32,6 +32,8 @@ export const recorded = (plan: Plan, book: Book): Plan => ({
     }),
   })),
 })
+// The work runs to the end, unless the user wants to try each chapter first
+const isStopping = (plan: Plan) => plan.meta.stops === 'chapter'
 const commitsOf = (book: Book) => [...new Set(Object.values(book.results).flatMap(r => r.commit ?? []))]
 
 async function kept($: EngineInterface) {
@@ -64,6 +66,8 @@ export const fresh = () => {
   latest = waiting = undefined
 }
 export const forget = () => {
+  // The turn that made it was cut short
+  if (pending) waiting = { ...pending, turns: 5 }
   pending = undefined
   if (waiting && --waiting.turns < 0) waiting = undefined
 }
@@ -71,7 +75,7 @@ export const forget = () => {
 // The `plan` tool: the plan is checked and kept, and the answer is the map for the reply
 export async function keep($: EngineInterface, text: string) {
   const plan = parsePlan(text)
-  const wrong = problems(plan)
+  const wrong = [...problems(plan), ...gaps(plan)]
   if (wrong.length > 0) return 'Not kept. Fix this and call again:\n- ' + wrong.join('\n- ')
   let path = pending?.path ?? latest ?? ''
   // Another project's plan is never written over
@@ -95,14 +99,14 @@ async function readyFor($: EngineInterface, path: string, text: string): Promise
   const hasMore = plan.chapters.filter(c => !isOver(c)).length > 1
   // A project that does not exist yet starts from the home folder
   const isThere = !!there && (await $.fs.exists(there).catch(() => false))
-  const hasStops = plan.meta.stops !== 'none'
+  const hasStops = isStopping(plan)
   return {
     text: goal(plan, path, hasStops),
     path: '',
     name: plan.title.replace(/["`]/g, '').slice(0, 40),
     folder: isThere ? folder : '~',
     plan: { path, text: text.trimEnd() },
-    cook: { hasMore: hasMore && hasStops, isStarted: Object.keys(book.results).length > 0, chapter: Math.max(0, current(plan)) + 1, chapters: plan.chapters.length },
+    cook: { hasMore, hasStops, isStarted: Object.keys(book.results).length > 0, chapter: Math.max(0, current(plan)) + 1, chapters: plan.chapters.length },
   }
 }
 
@@ -115,7 +119,7 @@ export const isWaiting = () => waiting !== undefined
 
 // Pressing Start or Continue. The user sees, from the plugin itself and not from a reply, where the work happens and
 // every command it may run: all of them the first time, then only what is new. The answer is what to start.
-export async function approve($: EngineInterface, r: Ready, noStops: boolean): Promise<Ready | undefined> {
+export async function approve($: EngineInterface, r: Ready, stops?: 'none' | 'chapter'): Promise<Ready | undefined> {
   if (!r.plan) return undefined
   const { path } = r.plan
   const now = await bookOf($, path).catch(() => undefined)
@@ -127,8 +131,8 @@ export async function approve($: EngineInterface, r: Ready, noStops: boolean): P
   // The file may have been edited while the button was there, unless the plan on offer is itself a new version
   const file = isKnown && !waiting?.isNew ? (await open($, path))?.text : undefined
   const text = (file ?? r.plan.text).trimEnd()
-  const stops = noStops ? (/^stops:.*$/m.test(text) ? text.replace(/^stops:.*$/m, 'stops: none') : text.replace(/^(# .*)$/m, '$1\nstops: none')) : text
-  const plan = parsePlan(stops)
+  const wanted = !stops ? text : /^stops:.*$/m.test(text) ? text.replace(/^stops:.*$/m, 'stops: ' + stops) : text.replace(/^(# .*)$/m, '$1\nstops: ' + stops)
+  const plan = parsePlan(wanted)
   const wrong = problems(plan)
   if (wrong.length > 0) {
     $.ui.toast('The plan file is broken: ' + wrong[0])
@@ -144,12 +148,14 @@ export async function approve($: EngineInterface, r: Ready, noStops: boolean): P
     const list = [...(now.folder !== plan.meta.folder ? ['- work in the folder ' + plan.meta.folder] : []), ...news.map(say), ...lost(plan, now).map(k => '- taken out: ' + k)]
     if (list.length > 0 && !(await agrees($, 'The plan changed since you approved it. Go on with this?\n' + list.join('\n'), 'No, stop here', 'Yes, go on'))) return undefined
   }
-  const book: Book = { folder: plan.meta.folder, needs: plan.needs.length, facts: now.facts, approved: {}, results: {} }
-  const again = current(recorded(plan, now)) < 0
+  // Another session may have worked on it while the question was open
+  const late = await bookOf($, path).catch(() => now)
+  const book: Book = { folder: plan.meta.folder, needs: plan.needs.length, facts: late.facts, approved: {}, results: {} }
+  const again = current(recorded(plan, late)) < 0
   for (const { key, step } of steps) {
     book.approved[key] = { kind: step.kind, check: step.check }
-    const result = now.results[key]
-    if (!result || !same(now.approved[key], step)) continue
+    const result = late.results[key]
+    if (!result || !same(late.approved[key], step)) continue
     // Only blocked steps are left: they are the work now
     book.results[key] = again && result.mark === '!' ? { ...result, mark: ' ', fails: 0 } : result
   }
@@ -159,7 +165,7 @@ export async function approve($: EngineInterface, r: Ready, noStops: boolean): P
   for (const k of list.slice(19)) await $.store.delete('cook:' + k.path).catch(() => undefined)
   waiting = undefined
   if (active?.path === path) active = { ...active, chapter: Math.max(0, current(recorded(plan, book))), isPaused: false }
-  const next = await readyFor($, path, boxes(stops, recorded(plan, book)))
+  const next = await readyFor($, path, boxes(wanted, recorded(plan, book)))
   await $.fs.write(r.path, next.text + '\n')
   return { ...next, path: r.path, isElsewhere: r.isElsewhere }
 }
@@ -316,7 +322,7 @@ async function checkNow($: EngineInterface, input: Call) {
   const now = await open($, path)
   if (!now) return 'The plan file is gone: ' + path
   const gone = lost(now.plan, book)
-  if (gone.length > 0) return 'CHANGED: these approved steps are no longer in the plan: ' + gone.join('; ') + '. Put them back. The user changes a plan with /cook.'
+  if (gone.length > 0) return 'CHANGED: these approved steps are no longer in the plan: ' + gone.join('; ') + '. Put them back in the plan file, word for word, this one time. The user changes a plan with /cook.'
   if (book.folder !== now.plan.meta.folder) return 'CHANGED: the user approved the folder ' + book.folder + ', and the plan now says ' + now.plan.meta.folder + '. Put it back. The user changes a plan with /cook.'
   const facts = factsOf(input)
   if (!input.step) {
@@ -415,7 +421,7 @@ async function checkNow($: EngineInterface, input: Call) {
     if (tests.length > 0) out.push('Not committed, so not protected against a later change: ' + tests.slice(0, 5).join(', ') + '. Commit them, then check this step again.')
   }
   const after = await open($, path)
-  return out.join('\n\n') + '\n\nNext: ' + ((after && nextStep(after.plan)?.name) || 'nothing left')
+  return out.join('\n\n') + '\n\nNext: ' + ((after && nextStep(after.plan)?.name) || 'nothing left. Reviews of the finished result still due? Then those first, and "all" last')
 }
 
 // A turn of the work ended. A chapter just finished: the next one is offered, unless the user asked for no stops
@@ -434,7 +440,7 @@ export async function chapterOver($: EngineInterface): Promise<Ready | undefined
     active.isPaused = false
     return undefined
   }
-  const hasStops = now.plan.meta.stops !== 'none'
+  const hasStops = isStopping(now.plan)
   if (at >= 0 && !hasStops) return undefined
   // The last results came after the last run of everything
   const isProved = !Object.values(now.book.results).some(r => r.mark === 'x' && r.at > (now.book.allAt ?? 0))
