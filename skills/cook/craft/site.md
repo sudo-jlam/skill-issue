@@ -7,7 +7,7 @@
 - A site they admire, in any field, and one they cannot stand, with what bothers them.
 - The facts a visitor needs before getting in touch, each one asked when it is not given: name, place, price, days and hours, when it is closed, since when, how to be reached. The texts, photos and logo they have ready.
 - The exceptions to those facts, in the same question as the fact: weeks or days off, who it is not for, what costs extra.
-- The voice: the sentence they say to everybody, word for word, and the words they never want to read about themselves. The languages.
+- The voice: the sentence they always say about what they do, asked straight, word for word, and the words they never want to read about themselves. The languages.
 - What must not appear.
 
 ## Plan
