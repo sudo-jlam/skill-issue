@@ -143,6 +143,11 @@ def project(root):
     return None, None
 
 
+def asked(note):
+    """How many questions: those of AskUserQuestion, or the question marks of a plain message."""
+    return len(note["asked"]) if isinstance(note["asked"], list) else max(1, note["asked"].count("?"))
+
+
 def by_owner(m):
     sent = m.get("sent") or {}
     return "answers" in ((sent.get("response") or {}).get("response", {}).get("updatedInput") or {}) or sent.get("type") == "user" and m["t"] > 1 and not m.get("pressed")
@@ -215,13 +220,13 @@ def build(root, task, arm, plugin, model):
     seconds, usd = parts(rows)
     fault = root / "tmp/start/fault"
     out = {"error": did["error"], "seconds": round(did["seconds"], 1), "usd": round(did["usd"], 4), "questions_seconds": round(seconds, 1), "questions_usd": round(usd, 4), "turns": did["turns"],
-           "questions": sum(len(n["asked"]) if isinstance(n["asked"], list) else 1 for n in notes), "owner": notes, "reply": did["text"][-6000:],
+           "questions": sum(map(asked, notes)), "owner": notes, "reply": did["text"][-6000:],
            "pressed": len(pressed) - len(resumed), "resumed": len(resumed), "plan_checks": calls.count("mcp__skill-issue__check"), "fault": fault.read_text()[:300] if fault.exists() else None}
     if stamps(root) != before and did["session"]:
         with (root / "start.jsonl").open("w") as f:
-            asked = session(work, plugin, who, START, model, TOOLS, [], lambda text: False, *extra, "--resume", did["session"],
+            last = session(work, plugin, who, START, model, TOOLS, [], lambda text: False, *extra, "--resume", did["session"],
                             box=enter, budget=3, limit=900, saw=lambda m, t: f.write(json.dumps({"t": round(t, 2), **m}, ensure_ascii=False) + "\n"))
-        out["start_error"], out["start_usd"] = asked["error"], round(asked["usd"], 4)
+        out["start_error"], out["start_usd"] = last["error"], round(last["usd"], 4)
     return out
 
 

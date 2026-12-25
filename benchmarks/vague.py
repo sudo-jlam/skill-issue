@@ -54,14 +54,16 @@ def private(text):
     for secret in (email, email.split("@")[0], HOME.name):
         if secret:
             text = re.sub(re.escape(secret), "user", text, flags=re.I)
-    return text
+    return re.sub(r"\b(192\.168|10\.\d+|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+\b", "192.168.0.2", text)
 
 
 def owner(task, message, questions, notes):
     """Answers as the owner. questions: list of texts, or None for a plain reply."""
-    shape = ("Reply with a JSON array of strings only, one answer per question, in order." if questions else "Reply with your message only." + task.get("reply", ""))
+    shape = (f"Reply with a JSON array of strings only, one answer per question, in order: {len(questions)} in all." if questions else "Reply with your message only." + task.get("reply", ""))
     system = OWNER.format(who=task.get("who") or f"the owner of a small {BUSINESS}", request=task["request"], facts=task["facts"].strip(), shape=shape)
-    for _ in range(3):
+    text = ""
+    for i in range(5):
+        time.sleep(5 * i)
         with tempfile.TemporaryDirectory() as tmp:
             p = subprocess.run(["claude", "-p", "--setting-sources", "project", "--model", "claude-sonnet-5-6", "--effort", "low", "--tools", "",
                                 "--no-session-persistence", "--output-format", "json", "--system-prompt", system], cwd=tmp, input=message, capture_output=True, text=True, timeout=180)
@@ -75,16 +77,18 @@ def owner(task, message, questions, notes):
             continue
         text = r["result"].strip()
         if not questions:
-            notes.append({"asked": message[-1500:], "answered": text})
+            notes.append({"asked": message[-4000:], "answered": text})
             return text
         try:
             answers = [str(a) for a in json.loads(text[text.index("["):text.rindex("]") + 1])]
         except ValueError:
             continue
+        if len(questions) == 1:
+            answers = [" ".join(answers)]
         if len(answers) == len(questions):
             notes.append({"asked": questions, "answered": answers})
             return answers
-    raise RuntimeError("the simulated owner gave no usable answer")
+    raise RuntimeError("the simulated owner gave no usable answer: " + (text or p.stdout + p.stderr)[-200:])
 
 
 def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra, box=None, budget=5, limit=1800, most=4, press=None, saw=None):
