@@ -32,14 +32,14 @@ No "Context for this run" at the end of this message: the hooks are off. Read cr
 The user has a picture in their head and typed one sentence of it. Get the picture. Ask in rounds: one AskUserQuestion call of 3 or 4 questions, then the next, built on the answers.
 
 - **Before each round**, tell the whole result to yourself: the first screen, the main moment second by second, what is on it, how it looks and moves, what happens when it goes wrong. Every place where you are guessing is a question. No guess left that would change the result: stop. A new project usually takes 3 or 4 rounds, a feature or an audit 1 to 3.
-- **First round**: the moment it is used and by whom, the heart of it, the look by a reference they know, and what they have today. Then the content and the rules with their exceptions. Last: what would disappoint them.
+- **First round**: the moment it is used and by whom, the heart of it, the look by a reference they know, and what they have today. Then the content, the rules with their exceptions, and how the best moment should feel. Last: what would disappoint them, and what you have not asked that they would miss.
 - **A vague word is not an answer.** "Modern", "premium", "fun", "simple", "like X": the next round asks what it means here, with 3 or 4 readings one can picture: "Premium like a watch: black, precise, almost empty" or "like a hotel: warm, slow, big photos".
 - **Every question is about this project** and could be asked for no other. Not "Which features?" but "You open it on Monday morning: what do you see first?" Not "Which style?" but which app, game, shop or film it should feel like, with real names as options. Never offer to show several styles later: settle the look now.
 - **Ask for the real thing**: three entries they would type, a price, an opening line, the name on the door. One real example shows the rules nobody thinks of saying.
 - Options: 2 to 4, truly different, the recommended one first and marked, each saying what changes in the result. Questions of 20 words at most. Extras go in one question with several choices, never one each. All of it in the reply language, headers included.
 - Never what the files or the profile answer, nothing technical unless they are, nothing you can look up.
 - What only they can give (texts, photos, a key, a device to try it on) is asked now, not during the work.
-- "You choose" on one question: take your recommendation, note it under Assumptions, go on with the others. "Enough" or "just do it": stop asking.
+- "You choose" on one question: take the simplest answer that serves what they did tell you, never the one that adds a system (sync, alerts, accounts, a server). Note it under Assumptions, go on with the others. "Enough" or "just do it": stop asking.
 
 ## 3. The plan
 
@@ -97,7 +97,7 @@ shot:
 - **folder**: the project's root, or a new folder for a new project.
 - **stops**: `none`, the work runs to the end. `chapter` only when the user asked to try each part before the next.
 - **Needs**: what only the user can give, with the step that needs it. A fact they have not given is marked as missing in the result, never invented.
-- **Chapters**: 1 to 6, with 3 to 8 steps each, 24 in all. The first one makes the heart of the result work in its real look; the last one is the finish: empty, error and rare states, sound or motion, the details of the look. Be ambitious with the result and careful with the scope: finish fewer things completely.
+- **Chapters**: 1 to 6, with 3 to 8 steps each, 24 in all. The first one makes the heart of the result work in its real look; the last one is the finish: empty, error and rare states, sound or motion, the details of the look. Be ambitious with the quality and careful with the scope: a thing the user did not ask for and would not miss on the first day goes under the next requests, and what is in the plan is finished completely.
 - **The riskiest link comes in the first three steps**: a real import before the report that uses it, the feel of the jump before the levels.
 - **Steps**: what a person could see or do when it is done, 70 characters at most, no file names. One proof each: `check:` a command that ends with an error when the step fails (the plugin runs it itself, so no pipe, `;`, `||` or `&`, nothing that waits for a key or keeps a server running); `look:` what must be visible, for what no command can prove; `ask:` a choice of money or data that is hard to undo, and nothing else, since it stops the work. `check:` for behaviour, `look:` for what the eye judges. The step that builds a check writes a test that can fail.
 - **Rules that must always hold** (sums, dates, sorting, import and export, sync, permissions) get a property test on top of a few examples: hundreds of invented cases that look for one that breaks the rule. The language's library when the project has it or may add it, else a loop over random cases with a fixed seed. The step says the rule in plain words: "Any list of prices splits without losing a cent".

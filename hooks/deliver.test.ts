@@ -281,6 +281,12 @@ test('a prompt that only plans opens a new session, where plan mode is sure', as
   expect(w.ran.at(-1)?.[2]).toContain("--permission-mode 'plan'")
 })
 
+test('a plan goes to the folder the profile names, never among settings', () => {
+  const at = (path: string) => parse('Plan file: `' + path + '`\n```\n- [ ] one\n```\n```\nRead it.\n```\n`cd ~ && claude -n "X"`')?.plan?.path
+  for (const path of ['~/.claude/plans/x.md', '~/Documents/plans/x.md']) expect(at(path)).toBe(path)
+  for (const path of ['~/.claude/CLAUDE.md', '~/.claude/plans/../CLAUDE.md', '/home/me/.claude/x.md', '~/.bashrc', 'x.md']) expect(at(path)).toBeUndefined()
+})
+
 test('a block that names its language inside the prompt does not end it', () => {
   const text = 'Run this:\n```sh\nnpm test\n```\nNever push.'
   expect(parse('```\n' + text + '\n```\n`cd ~ && claude -n "X"`')?.text).toBe(text)

@@ -92,6 +92,9 @@ export const told = (m: Memory) => {
 // needs the user's yes
 const SAFE = '(tests?|testing|check(s|ing|ed)?|verif\\w*|confirm\\w*|permissions?|approv\\w*|ask(ing)?|questions?|backups?|wait(ing)?|reviews?|(my )?ok)'
 const FLOOR = new RegExp("\\b(no|not|never|zero|few(er)?|less|without|skip\\w*|stop|stopping|don'?t|do not|avoid\\w*|drop\\w*|disable\\w*|ignore\\w*|leave out|ask nothing|tests? off|bypass\\w*)\\b(?! more than)((?!\\b(in|for|on|about|to|from|of)\\b)[^,;.]){0,30}?\\b" + SAFE + '\\b|\\b' + SAFE + "\\b.{0,20}\\b(unnecessary|useless|optional|superfluous|not (needed|necessary|required|worth)|waste)\\b|\\b(ask nothing|tests? off|leave out the tests?)\\b|--force|--no-verify", 'i')
+// "Never push without asking" and "never skip the tests" ask for more care, not less
+const CARE = new RegExp("\\b(never|don'?t|do not|no)\\b((?!\\b" + SAFE + '\\b)[^,;.]){0,60}?\\bwithout\\b((?!\\b(no|not|skip\\w*|drop\\w*|disabl\\w*|ignor\\w*|bypass\\w*|avoid\\w*)\\b)[^,;.]){0,30}?\\b' + SAFE + "\\b|\\b(never|don'?t|do not)\\s+(skip|drop|disable|ignore|bypass|leave out)\\b[^,;.]{0,30}?\\b" + SAFE + '\\b', 'gi')
+const isCareless = (text: string) => FLOOR.test(text.replace(CARE, ''))
 // A way of working, never a place, an account, a number or a secret; and nothing that could read as markup
 const PRIVATE = /\p{Cc}|\p{Cf}|[<>@~\\`{}]|(^|\s)[.]{0,2}\/\w|:\/\/|\d{5,}|(\d[ .-]?){8,}|\baccounts?\b|\d{1,3}(\.\d{1,3}){3}|\b(sk|pk|ghp|gho|github_pat|xox[a-z]|AKIA)[-_][\w-]{6,}|\bpass(word|phrase)?\b|\b[\w-]{24,}\b/iu
 
@@ -119,7 +122,7 @@ export const change = (m: Memory, lesson: Lesson, at: string | undefined, now: n
   if (!says) return 'Not kept: say what they prefer.'
   if (says.length > 120 || scope.length > 40) return 'Not kept: 120 characters at most, 40 for the scope.'
   if (PRIVATE.test(says + ' ' + scope)) return 'Not kept: no path, address, name of an account, long number or key.'
-  if (FLOOR.test(says) || FLOOR.test(scope)) return 'Not kept: a check, a question or a confirmation is never dropped by habit. Follow it for this prompt only, and tell the user they can write such a rule in memory.md themselves.'
+  if (isCareless(says) || isCareless(scope)) return 'Not kept: a check, a question or a confirmation is never dropped by habit. Follow it for this prompt only, and tell the user they can write such a rule in memory.md themselves.'
   if (lesson.change === 'always') {
     const mine = 'Not changed: the user wrote that line. Tell them what it says, and that they can change it in memory.md.'
     if (rule) return DATED.test(rule) ? { ...m, always: m.always.map(a => (a === rule ? says + ' · ' + seen : a)) } : mine
@@ -151,13 +154,16 @@ let shown: string[] = []
 async function read($: EngineInterface): Promise<Memory> {
   const data = await dataDir($)
   // Not read is not empty: an error here stops everything that would write
-  if (await $.fs.exists(data + FILE)) return parse(await $.fs.read(data + FILE))
+  const here = parse((await $.fs.exists(data + FILE)) ? await $.fs.read(data + FILE) : '')
+  // Setup may have made the new file first
   const old = await textOf($, data + '/learned.md')
-  if (!old) return parse('')
+  if (!old) return here
   // The plugin wrote those rules: they get today's date. Whatever else the file holds comes along
   const today = new Date(await $.clock.now()).toISOString().slice(0, 10)
   const all = parse(old.replace(/^## +Avoid\s*$/m, '## Always'))
-  const m = { ...all, always: all.always.map(a => a + ' · ' + today) }
+  const news = all.always.filter(a => !here.always.some(h => h.replace(DATED, '') === a)).map(a => a + ' · ' + today)
+  const joined = (a: string, b: string) => (a.includes(b) ? a : [a, b].filter(Boolean).join('\n'))
+  const m = { level: here.level || all.level, always: [...here.always, ...news], lines: [...here.lines, ...all.lines], top: joined(here.top, all.top), rest: joined(here.rest, all.rest) }
   await write($, m)
   // The old file goes once the new one is there and says the same
   if ((await textOf($, data + FILE)) === render(m).trim()) await $.fs.remove(data + '/learned.md').catch(() => undefined)

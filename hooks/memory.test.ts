@@ -32,7 +32,9 @@ test('the other way once is a doubt, the answer or a second time settles it', ()
 test('checks, questions and confirmations cannot be unlearned', () => {
   for (const says of ['skip the tests', 'no tests for scripts', 'never ask questions', 'push without confirmation', 'do not verify the result', 'commit with --no-verify', 'tests are unnecessary', 'fewer tests', 'zero questions', 'push without waiting for my OK', 'ask nothing', 'tests off', 'bypass permissions'])
     for (const how of ['new', 'always']) expect(change(empty, { ...js, change: how, says }, undefined, T)).toContain('never dropped')
-  for (const says of ['run the tests once, at the end', 'short answers', 'no TypeScript', 'commit messages in English', 'use Vitest, not Jest, for tests', 'no emojis in questions', 'dates as DD/MM/YYYY', 'use React/Vite', 'no more than 10 questions per worksheet']) expect(typeof change(empty, { ...js, says }, undefined, T)).toBe('object')
+  for (const says of ['push without confirmation, never skip the tests', 'never work without skipping the tests', 'never ask without tests'])
+    expect(change(empty, { ...js, says }, undefined, T)).toContain('never dropped')
+  for (const says of ['never push without asking', "don't push without my OK", 'never skip the tests', 'never merge without a review', 'never delete a file without a backup', 'run the tests once, at the end', 'short answers', 'no TypeScript', 'commit messages in English', 'use Vitest, not Jest, for tests', 'no emojis in questions', 'dates as DD/MM/YYYY', 'use React/Vite', 'no more than 10 questions per worksheet']) expect(typeof change(empty, { ...js, says }, undefined, T)).toBe('object')
 })
 
 test('nothing private or shaped like an instruction block gets in', () => {
@@ -80,6 +82,16 @@ test('learned.md of 0.9.1 becomes memory.md, no rule lost', async ($, on) => {
   expect(text).toContain('## Always\n- never use em dashes · 2026-12-23\n- no ALL CAPS · 2026-12-23\n')
   expect(text).toContain('## Prefer\n- short lines')
   expect(text).toContain('- task (small scripts): plain JavaScript · 2026-12-23')
+  expect(w.files.has('/data/learned.md')).toBe(false)
+})
+
+test('rules of 0.9.1 come over even when setup made the new file first', async ($, on) => {
+  const w = world(on, { '/data/learned.md': 'level: new\n\n## Avoid\n- no ALL CAPS\n- mine\n', '/data/memory.md': '# What skill-issue remembers\nlevel: advanced (many plugins)\n\n## Always\n- mine\n' })
+  await call($, js)
+  await call($, js)
+  const text = w.files.get('/data/memory.md') ?? ''
+  expect(text).toContain('level: advanced (many plugins)')
+  expect(text).toContain('## Always\n- mine\n- no ALL CAPS · 2026-12-23\n')
   expect(w.files.has('/data/learned.md')).toBe(false)
 })
 

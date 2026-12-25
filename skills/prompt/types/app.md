@@ -24,4 +24,6 @@ They are all "/command only": the prompt opens with the command of its step.
 
 ## Without them
 
+On this machine, `/cook <the request>` does this whole path in one go: questions, plan, build, review. The line of SKILL.md about it stands under the prompt.
+
 The "New project" part of task.md: the prompt itself asks for the interview, SPEC.md and the stop. For a big app, SPEC.md also cuts the work into slices that each run and can be shown, and the first one is built first.

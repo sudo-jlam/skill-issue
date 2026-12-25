@@ -406,7 +406,7 @@ export const register: Register = (on, options) => {
     const query = String((e as unknown as { query?: string }).query ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 100)
     if (query.length < 2 || options.skill_search === false) return { result: UNAVAILABLE }
     // The privacy page promises it: no request text, path or address leaves the machine
-    if (query.split(' ').length > 6 || /[@~\\:]|(^|\s)\/|\/\S*\//.test(query)) return { result: 'Not sent: use 2 or 3 plain keywords' }
+    if (query.split(' ').length > 6 || /[@~\\:]|(^|\s)\/|\/\S*[/.]/.test(query)) return { result: 'Not sent: use 2 or 3 plain keywords' }
     const key = 'search:' + query
     const hit = (await $.store.get(key)) as { at: number; text: string } | undefined
     if (hit && Date.now() - hit.at < DAY) {

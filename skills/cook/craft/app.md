@@ -5,6 +5,7 @@
 - The moment of use: when, where, in which hand, how long. What they use today and what annoys them there.
 - One real day with it: three real entries they would type, in their words. Real examples show the rules that nobody thinks of saying.
 - What they see first when they open it, and the one gesture they will do fifty times a week.
+- How the best moment should feel: the thing is done, found, saved, sent.
 - The rules, with an exception to each: what happens when it is late, double, wrong, finished, shared.
 - An app whose look and feel they love, by name, and one they gave up and why.
 - What it looks like after a year: how many things in it, what they want to find again.

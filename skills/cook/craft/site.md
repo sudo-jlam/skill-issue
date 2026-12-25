@@ -5,8 +5,8 @@
 - Who lands on it, from where (a search, a card, a friend), and the one thing they should do before they leave.
 - What that visitor must feel or believe, and what makes this person or place different from the next one. Ask for the story, a real example, a sentence a client said.
 - A site they admire, in any field, and one they cannot stand, with what bothers them.
-- The real facts: names, places, prices, hours, how to be reached, dates. The texts, photos and logo they have ready.
-- The voice: how they speak to people, words they use, words they never use. The languages.
+- The facts a visitor needs before getting in touch, each one asked when it is not given: name, place, price, days and hours, when it is closed, since when, how to be reached. The texts, photos and logo they have ready.
+- The voice: how they speak to people, words they never want to read about themselves. The languages.
 - What must not appear.
 
 ## Plan

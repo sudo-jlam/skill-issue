@@ -7,7 +7,7 @@ import { inside } from './lib'
 const GENERATED = /(^|\/)(__pycache__|node_modules|\.pytest_cache|dist|build|coverage)\/|\.(pyc|snap|log|png)$/
 // What decides which tests run, and how
 const isSetup = (file: string) => /(^|\/)(conftest\.py|pytest\.ini|tox\.ini|pyproject\.toml|setup\.cfg|\.mocharc\.\w+|(jest|vitest|playwright|cypress|karma)\.config\.\w+)$/.test(file)
-export const isTest = (file: string) => !GENERATED.test(file) && (isSetup(file) || /(^|\/)package\.json$/.test(file) || /(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)/i.test(file) || /[a-z0-9](Tests?|Spec)\.\w+$/.test(file))
+export const isTest = (file: string) => !GENERATED.test(file) && (isSetup(file) || /(^|\/)package\.json$/.test(file) || /(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)/i.test(file) || /[a-z0-9](Tests?|Spec)\.\w+$/.test(file) || /(^|\/)(Makefile|(smoke|e2e)[\w-]*\.\w+)$|\.cy\.\w+$/.test(file))
 
 // New cases next to the old ones are fine. Every old line must still be there, in its order (imports aside), and
 // nothing added may skip a test or end it early

@@ -67,6 +67,9 @@ const RUN = /`cd ("[^"`]+"|[^\s`]+) && claude([^`]*)`/g
 const runLine = (reply: string, all: Block[]) => [...reply.matchAll(RUN)].find(m => !all.some(b => m.index >= b.start && m.index < b.end))
 const pick = (text: string, re: RegExp) => text.match(re)?.[1]
 
+// A Markdown file of the plans folder, or of an ordinary folder at home that the profile names: never a settings folder
+const isPlanPath = (path: string) => /^~\/[^\p{Cc}]*\.md$/u.test(path) && !path.includes('..') && !/\/\./.test(path.replace(/^~\/\.claude\/plans\/(?!\.)/, '~/'))
+
 // All the buttons need, read from the reply the person sees, so the model types nothing twice.
 export const parse = (reply: string): Omit<Ready, 'path'> | null => {
   const all = blocks(reply)
@@ -88,7 +91,7 @@ export const parse = (reply: string): Omit<Ready, 'path'> | null => {
     model: pick(flags, /--model ([a-z][\w.-]{1,40})/),
     isPlanMode: /--permission-mode plan\b/.test(flags) || undefined,
     skill: run ? pick(reply.slice(prompt.end), /https:\/\/(?:www\.)?skills\.sh\/([\w.-]+\/[\w.-]+\/[\w.-]+)/) : undefined,
-    plan: plan && planPath && /^~\/\.claude\/plans\/[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.md$/u.test(planPath) ? { path: planPath, text: plan.text } : undefined,
+    plan: plan && planPath && isPlanPath(planPath) ? { path: planPath, text: plan.text } : undefined,
   }
 }
 
