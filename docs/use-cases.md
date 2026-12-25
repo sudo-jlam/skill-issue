@@ -52,7 +52,7 @@ Folklore that does not help: tips and threats ([2508.00614](https://arxiv.org/ab
 | Carry the work to a new session | `/handoff` | paste it there |
 | Learn from the session | `/retro`, before closing it | |
 
-`/implement` writes tests first, runs its own review and commits on the current branch. `/grill-with-docs` calls `domain-modeling`, which failed the Snyk audit on 2026-12-22; `/grill-me` passes all three and does the same interview without writing docs. `/triage` failed the Snyk audit too, on 2026-12-23, so `/prompt` no longer offers to install it.
+`/implement` writes tests first, runs its own review and commits on the current branch. `/grill-with-docs` calls `domain-modeling`, which failed the Snyk audit on 2026-12-22; `/grill-me` passes all three and does the same interview without writing docs. For a whole new game, site or app, `/cook` does the interview, the plan and the build in one go. `/triage` failed the Snyk audit too, on 2026-12-23, so `/prompt` no longer offers to install it.
 
 ## Sources for the personas
 

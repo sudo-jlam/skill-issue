@@ -1,4 +1,4 @@
-updated: 2026-12-22
+updated: 2026-12-25
 # OpenAI: `gpt-6.3-astra` (hardest work), `gpt-6.2-sol` (everyday), `gpt-6.1-terra` (screens, writing), `gpt-6-luna` (small repeated tasks)
 ## All prompts
 Sources: https://developers.openai.com/api/docs/guides/ + latest-model, latest-model/gpt-6.2-astra, prompt-guidance, prompt-engineering

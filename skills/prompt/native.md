@@ -35,7 +35,7 @@ Sources: /goal /scheduled-tasks /routines /cli-reference
 Sources: /best-practices /workflows /worktrees /commands /interactive-mode
 - "Use a subagent to ...": noisy search, independent parts, a fresh reviewer (tell it to skip style). Not smarter.
 - "Use a workflow to ...", only when the user asks: audit, big migration; try a small slice first.
-- Worktree (`-w <name>` on the run command): no `.env` or dependencies; say how to install.
+- Worktree (`-w <name>` on the run command): no dependencies, and no `.env` unless a `.worktreeinclude` file names it; say how to install.
 - Long build or test: "Run it in the background and report."
 
 ## Finishing
