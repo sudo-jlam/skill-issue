@@ -140,7 +140,7 @@ Show, in this order:
    - one line per choice: the summary, then one line per important part of the prompt saying why it is there.
    - none: nothing.
 4. When a missing source (profile, notes) changed the prompt, one line saying so; otherwise nothing about it.
-5. When step 3 found a better skill that is not installed, even when the user asked for a short reply: one line with its name, what it adds, the install command of its catalog line as inline code (the Install button runs it; `claude plugin install` brings the author's whole plugin, so say that), its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
+5. When step 3 found a better skill that is not installed, and no installed skill, no mode that is on in this session and no line of the profile already does its job, even when the user asked for a short reply: one line with its name, what it adds, the install command of its catalog line as inline code (the Install button runs it; `claude plugin install` brings the author's whole plugin, so say that), its installs and audit verdicts, and two links, its skills.sh page (https://skills.sh/<owner>/<repo>/<skill>) and its GitHub repository, written as markdown links so the terminal can open them.
 6. The line the state part gives, when there is one.
 
 This reply is the last message, and it calls no tool: text before a tool call can stay hidden from the user. When it ends, the plugin saves the prompt and shows buttons under it (Here, New session, Copy, Improve, Install), so the reply explains no delivery step.

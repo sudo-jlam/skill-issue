@@ -80,12 +80,12 @@ async function state($: EngineInterface, profile: string, vendor: string, option
       if (await $.fs.exists(data + '/' + f)) await $.fs.remove(data + '/' + f)
     }
   } else if (!profile && !(await $.fs.exists(data + '/.setup-tip'))) {
-    out.push('When the prompt runs in Claude Code, last line of the reply, in the reply language: "Tip: /skill-issue:setup (about 2 min) fits prompts to how you work."')
+    out.push('When the prompt runs in Claude Code, last line of the first reply only, not again after a change, in the reply language: "Tip: /skill-issue:setup (about 2 min) fits prompts to how you work."')
     markers['.setup-tip'] = { text: '', shows: '/skill-issue:setup' }
   } else {
     const tip = data + '/.skills-tip'
     if (!(await $.fs.exists(tip)) || now - (await $.fs.stat(tip)).mtimeMs > 30 * DAY) {
-      out.push('When the prompt runs in Claude Code, last line of the reply, in the reply language: "Tip: /skill-issue:skills shows which skills you use, which overlap and which you are missing."')
+      out.push('When the prompt runs in Claude Code, last line of the first reply only, not again after a change, in the reply language: "Tip: /skill-issue:skills shows which skills you use, which overlap and which you are missing."')
       markers['.skills-tip'] = { text: '', shows: '/skill-issue:skills' }
     }
   }
