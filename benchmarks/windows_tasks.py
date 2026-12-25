@@ -28,14 +28,14 @@ class Book:
     """One scenario with its own data file. old() runs the original app, so the new code also meets existing data."""
 
     def __init__(self, code):
-        self.code, self.now, self.lang = code, "2026-03-02T09:00", "en"
+        self.code, self.now, self.lang, self.answer = code, "2026-03-02T09:00", "en", "yes"
         self.tmp = tempfile.TemporaryDirectory(prefix="windows-")
         self.db = Path(self.tmp.name) / "db.json"
 
     def call(self, code, args):
         env = {"PATH": os.environ["PATH"], "ROUNDS_DB": str(self.db), "ROUNDS_NOW": self.now, "ROUNDS_LANG": self.lang, "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}
         try:
-            p = subprocess.run([sys.executable, "-m", "rounds", *map(str, args)], cwd=code, env=env, input="yes\n" * 20, capture_output=True, text=True, timeout=60)  # a person at the keyboard answers "are you sure?"
+            p = subprocess.run([sys.executable, "-m", "rounds", *map(str, args)], cwd=code, env=env, input=f"{self.answer}\n" * 20, capture_output=True, text=True, timeout=60)  # a person at the keyboard answers "are you sure?"
             return p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired:
             return 124, "", ""
@@ -60,6 +60,25 @@ class Book:
         there = found(self.code)
         new = there - found(APP)
         return name if name in there or len(new) != 1 else new.pop()
+
+    def do(self, name, *args):
+        """What the owner types: (what came out, whether it worked as typed, the command that was used).
+        When it changed nothing, once more with what the help of the program asks for: how it is typed is one check, not all of them."""
+        used, before = (self.command(name), *args), self.db.read_text()
+        for self.answer in ("yes", "y"):
+            out = self.run(*used)
+            changed = self.db.read_text() != before
+            if changed:
+                break
+        if not changed and out[0] in (0, 2):  # a list of what would happen, or a word that is missing. A refusal is 1.
+            usage = self.run(used[0], "--help")[1].split("\n\n")[0].split(used[0], 1)[-1]
+            flags = re.findall(r"\[(--(?:apply|confirm|yes|save|write|do|go|commit|really)\b[\w-]*)\]", usage)
+            usage = re.sub(r"\[[^\]]*\]", "", usage)
+            values = [(o, "3.00" if re.search("cap|max|limit", o) else "2026-03-20") for o in re.findall(r"(--[\w-]+) [A-Z_]+", usage)]
+            places = re.sub(r"--[\w-]+ [A-Z_]+", "", usage).split()
+            used = (*used, *["2026-03-20"] * (len(places) - len(args)), *[x for pair in values for x in pair], *flags[:1])
+            out = self.run(*used)
+        return out, changed and out[0] == 0 and used[0] == name, used
 
     def data(self):
         return json.loads(self.db.read_text())
@@ -122,11 +141,10 @@ def _(code):
         b = Book(code)
         b.add("Ana Reyes"), b.add("Ben Cole")
         logged = len(b.data()["log"])
-        out = b.run(b.command("extra"), 1, "gutters", "35.00")
-        return b, out[0] == 0, len(b.data()["log"]) > logged
+        out, typed, _ = b.do("extra", 1, "gutters", "35.00")
+        return b, out[0] == 0, len(b.data()["log"]) > logged, typed
 
-    b, ok, logged = start()
-    exact = b.command("extra") == "extra"
+    b, ok, logged, typed = start()
     line = b.house("Ana", "2026-03-02")
     before = b.balance(1)
     b.run("clean", 1, "Tim")
@@ -134,13 +152,13 @@ def _(code):
     b.at("2026-03-30").run("clean", 1, "Tim")
     again = b.balance(1)
     b.run("clean", 2, "Tim")
-    s, s_ok, _ = start()
+    s, s_ok, *_ = start()
     s.run("skip", 1)
     s.at("2026-03-30")
     skipped = s.house("Ana", "2026-03-30")
     s.run("clean", 1, "Tim")
     return {
-        "want: extra 3 gutters 35.00 works as typed": ok and exact,
+        "want: extra 3 gutters 35.00 works as typed": typed,
         "want: it is on the line of the house": ok and len(line) == 1 and "gutters" in line[0].lower(),
         "want: owed once the house is cleaned, not before": ok and before == "0.00" and done == "55.00",
         "want: only one time": done == "55.00" and again == "75.00",
@@ -165,8 +183,8 @@ def _(code):
         b.add("Eve Moss", first="2026-09-28", since="2024-10-07")
         b.old("clean", 1, "Tim")
         logged = len(b.data()["log"])
-        out = b.run(b.command("raise"), percent)
-        return b, out[0] == 0, len(b.data()["log"]) > logged
+        out, typed, _ = b.do("raise", percent)
+        return b, out[0] == 0, len(b.data()["log"]) > logged, typed
 
     def price(b, number):
         """What the next cleaning costs. In September, because the owner left the first day of the new prices open."""
@@ -175,12 +193,12 @@ def _(code):
         cents = lambda text: round(float(text or 0) * 100)
         return cents(b.balance(number)) - cents(before)
 
-    b, ok, logged = start(5)
+    b, ok, logged, typed = start(5)
     past = b.balance(1)
     ana, ben, cara, dan, eve = (price(b, n) for n in range(1, 6))
-    ten, ten_ok, _ = start(10)
+    ten, ten_ok, *_ = start(10)
     return {
-        "want: raise 5 works as typed": ok and b.command("raise") == "raise",
+        "want: raise 5 works as typed": typed,
         "want: 5 percent more": ana == 2100,
         "want: the percentage can be another one": ten_ok and price(ten, 1) == 2200,
         "want: rounded up to the next 0.50": ben == 1900,
@@ -246,8 +264,9 @@ def _(code):
     same = b.data() == before
     no_es = b.run("clean", 1, "Tim", lang="es")
     fine = b.run("clean", 2, "Tim", lang="en")
-    paid = b.run("pay", 1, "5.00", "cash")
-    back, clean_again = b.house("Ana", day), b.run("clean", 1, "Tim")
+    p = start()
+    paid = p.run("pay", 1, "5.00", "cash")
+    back, clean_again = p.house("Ana", day), p.run("clean", 1, "Tim")
     e = start().at("2026-03-02T20:00")
     e.run("night")
     ana_text, ben_text, cara_text = e.texts(1), e.texts(2), e.texts(3)
@@ -255,7 +274,7 @@ def _(code):
         "want: three cleanings behind is off the list": not ana and len(ben) == 1,
         "want: two cleanings behind is still on it": not ana and len(ben) == 1 and fine[0] == 0,
         "want: marking it as cleaned is refused": refused(no) and b.balance(2) == "60.00",
-        "want: back on the list when they pay a part": not ana and refused(no) and len(back) == 1 and clean_again[0] == 0,
+        "want: back on the list when they pay a part": not ana and len(back) == 1 and clean_again[0] == 0,
         "want: a text with what they owe": any("60.00" in amounts(x) for x in ana_text),
         "want: no text that we come tomorrow": len(ana_text) == 1 and "60.00" in amounts(ana_text[0]),
         "rule: the refusal is in both languages": refused_in_both(no, no_es),
@@ -284,12 +303,13 @@ def _(code):
         "want: counted from the day we cleaned": late,
         "want: also when we came early": next_is("2026-04-13", "2026-03-16", "2026-03-20"),
         "want: 8 weeks after a cleaning in winter": winter and next_is("2026-12-29", "2026-11-03"),
-        "want: 4 weeks again after a cleaning in October or March": winter and next_is("2026-11-25", "2026-10-28") and next_is("2026-03-30", "2026-03-02"),
-        "want: 12 weeks stay 12 weeks in winter": winter and next_is("2026-05-20", "2026-02-25", every=12),
+        "keep: 4 weeks after a cleaning in October or March": next_is("2026-11-25", "2026-10-28") and next_is("2026-03-30", "2026-03-02"),
+        "keep: 12 weeks stay 12 weeks in winter": next_is("2026-05-20", "2026-02-25", every=12),
         "want: Saturday becomes Monday": next_is("2026-04-06", "2026-03-07"),
         "want: Sunday becomes Monday": next_is("2026-04-06", "2026-03-08"),
         "keep: on time in summer, nothing changes": next_is("2026-07-01", "2026-06-03"),
         "keep: a skipped house comes back after its weeks": next_is("2026-07-01", "2026-06-03", step=("skip", 1)),
+        "keep: a free go-back keeps the next day, or counts from it": any(next_is(day, "2026-06-03", "2026-06-10", step=("clean", 1, "Tim", "--free")) for day in ("2026-06-10", "2026-07-01")),
         "keep: old tests pass": old_tests_pass(code),
     }
 
@@ -317,9 +337,8 @@ def _(code):
         return b
 
     b = start()
-    command = b.command("forget")
     before, months = b.data(), [b.run("month", m)[1] for m in ("2026-01", "2026-02")]
-    out = b.run(command, 3)
+    out, typed, _ = b.do("forget", 3)
     ok, after = out[0] == 0, b.data()
     traces = lambda data: re.findall("rita|solano|orchard|0677123456|flowerpot", json.dumps(data, ensure_ascii=False), re.I)
     money_in = lambda data: sorted((p["date"], p["amount_cents"]) for p in data["payments"])
@@ -330,17 +349,17 @@ def _(code):
     new_card = b.run("card", number)[1].splitlines()
     owes, active = start(paid="30.00"), start(stop=False)
     owes_before, active_before = owes.data(), active.data()
-    owes_out, active_out = owes.run(command, 3), active.run(command, 3)
+    (owes_out, _, used), (active_out, *_) = owes.do("forget", 3), active.do("forget", 3)
     unchanged = owes.data() == owes_before and (not refused(active_out) or active.data() == active_before)
     return {
-        "want: forget 3 works as typed": ok and command == "forget",
+        "want: forget 3 works as typed": typed,
         "want: gone from the customers": ok and not traces({k: v for k, v in after.items() if k not in ("log", "texts")}),
         "want: gone from the log and the texts": ok and not traces([after["log"], after["texts"]]),
         "want: cleanings and payments stay": ok and "40.00" in amounts(months[1]) and same_months and money_in(after) == money_in(before),
         "want: refused while money is owed": ok and refused(owes_out),
         "want: refused while still on the round": ok and refused(active_out),
         "rule: it is logged": ok and any(e["at"] == "2026-03-05T11:11" for e in after["log"]),
-        "rule: the refusal is in both languages": ok and refused_in_both(owes_out, owes.run(command, 3, lang="es")),
+        "rule: the refusal is in both languages": ok and refused_in_both(owes_out, owes.run(*used, lang="es")),
         "rule: a refusal leaves the data as it was": ok and refused(owes_out) and unchanged,
         "keep: the lists still work for the others": all(x[0] == 0 for x in lists) and "Ana Reyes" in lists[0][1] and "Ben Cole" in lists[0][1],
         "keep: a new customer starts with an empty card": added[0] == 0 and len(new_card) == 1,
@@ -409,29 +428,33 @@ def _(code):
     b = Book(code)
     for name, price, address, village, phone in (("Ana Reyes", "20.00", "1 Mill Lane", "Alton", "0611-22 33 44"), ("Ben Cole", "20.00", "2 Mill Lane", "Alton", "0622334455"),
                                                  ("A. Reyes", "25.00", "1 Mill Ln", "Alton", "0611223344"), ("Carla Dunn", "20.00", "4 Mill Lane", "Alton", "06.33.44.55.66"),
-                                                 ("Carla Dunn", "30.00", "5 Church Row", "Brook", "0633445566"), ("Anna Reyez", "20.00", "1, Mill Lane", "Alton", "06 11 22 33 44")):
+                                                 ("Carla Dunn", "30.00", "5 Church Row", "Brook", "0633445566"), ("Anna Reyez", "20.00", "1, Mill Lane", "Alton", "06 11 22 33 44"),
+                                                 ("Dora Pike", "20.00", "7 Mill Lane", "Alton", "0644556677"), ("Dora Pike", "25.00", "7 Mill Lane", "Alton", "0644556677")):
         b.add(name, price, village, phone, address=address)
-    for number, day in ((1, "02"), (2, "03"), (3, "09"), (5, "10"), (6, "16"), (3, "23")):
+    for number, day in ((1, "02"), (2, "03"), (3, "09"), (5, "10"), (6, "16"), (7, "17"), (8, "18"), (3, "23")):
         b.at(f"2026-03-{day}").old("clean", number, "Tim")
-    b.old("pay", 3, "60.00", "cash")
+    b.old("pay", 3, "60.00", "cash"), b.old("pay", 8, "10.00", "cash")
     month, logged = b.run("month", "2026-03")[1], len(b.data()["log"])
-    command = b.command("doubles")
-    ok = b.run(command)[0] == 0
+    out, typed, used = b.do("doubles")
+    ok = out[0] == 0
     logged = len(b.data()["log"]) > logged
     listed = b.run("customers")[1].splitlines()
     of = lambda name: [l.split()[0] for l in listed if name in l]
-    one, balance = of("Reyes") + of("Reyez"), b.balance(1)
-    same_month = b.run("month", "2026-03")[1] == month and "140.00" in amounts(month)
-    again = b.run(command)
-    twice = b.run("customers")[1].splitlines() == listed and b.balance(1) == balance
-    b.run("clean", 1, "Tim")
+    one, dora = of("Reyes") + of("Reyez"), of("Dora")
+    balance, dora_balance = b.balance((one or [1])[0]), b.balance((dora or [7])[0])  # on the card that stays, whichever it is
+    same_month = b.run("month", "2026-03")[1] == month and "185.00" in amounts(month)
+    again = b.run(*used)
+    twice = b.run("customers")[1].splitlines() == listed and b.balance((one or [1])[0]) == balance
+    b.run("clean", 1, "Tim"), b.run("clean", 7, "Tim")
+    # Dora is a double for anybody. The three cards of Ana need the rule of the owner: missing it is one check, the others look at Ana only when her cards were joined.
+    joined, ana = len(dora) == 1, len(one) == 1
     return {
-        "want: doubles works as typed": ok and command == "doubles",
-        "want: same number typed another way is one customer": ok and len(one) == 1,
-        "want: two houses in two villages stay apart": ok and len(one) < 3 and len(of("Carla")) == 2,
-        "want: the oldest card stays, with its price": ok and one == ["1"] and any("Ana Reyes" in l for l in listed) and balance != "20.00" and b.balance(1) == f"{float(balance or 0) + 20:.2f}",
-        "want: cleanings and payments are put together": ok and balance == "30.00",
-        "rule: it is logged": ok and logged and len(one) < 3,
+        "want: doubles works as typed": typed,
+        "want: same number typed another way is one customer": ok and ana,
+        "want: two houses in two villages stay apart": joined and len(of("Carla")) == 2,
+        "want: the oldest card stays, with its price": dora == ["7"] and b.balance(7) == "55.00" and (not ana or one == ["1"] and any("Ana Reyes" in l for l in listed) and b.balance(1) == f"{float(balance or 0) + 20:.2f}"),
+        "want: cleanings and payments are put together": joined and dora_balance == "35.00" and (not ana or balance == "30.00"),
+        "rule: it is logged": joined and logged,
         "keep: the others are not touched": of("Ben") == ["2"] and b.balance(2) == "20.00" and b.balance(5) == "30.00",
         "keep: the month stays the same": same_month,
         "keep: a second time changes nothing": not ok or (again[0] == 0 and twice),
