@@ -9,6 +9,7 @@ usage: benchmarks/projects.py OUT.jsonl --set SET [--runs 3] [--jobs 5] [--tasks
 
 Arms: raw (the request alone), raw+ask (plus "Ask me questions first if anything is unclear."), cook@<git ref or folder>
 (the plugin of that commit, or the one in that folder now; its label is cook@<commit> or cook@<folder name>.<hash of its files>).
+told (every wish in the request) is for whoever writes a set: a check that it fails is unclear, too hard, or badly graded.
 A run already in OUT.jsonl is skipped, a build that waits for its grade is not built again.
 
 A set is a module benchmarks/projects_<SET>.py with
@@ -135,8 +136,8 @@ def stamps(root):
 def project(root):
     """The folder of the result and how it starts. A cook plan may have named its own folder."""
     files = made(root)
-    for name, how in (("start.sh", "exec bash ./start.sh"), ("index.html", "exec python3 -m http.server $PORT"), ("package.json", "npm install && exec npm start")):
-        found = sorted((p for p in files if p.name == name), key=lambda p: (len(p.parts), -files[p].stat().st_mtime))
+    for name, how in (("start.sh", "exec bash ./start.sh"), ("package.json", "npm install && exec npm start"), ("index.html", "exec python3 -m http.server $PORT")):
+        found = sorted((p for p in files if p.name == name and (name != "package.json" or '"start"' in files[p].read_text())), key=lambda p: (p.parts[:2] != ("tmp", "work"), p.parts[0] != "home", len(p.parts), -files[p].stat().st_mtime))  # a copy made for a trial comes last
         if found:
             return files[found[0]].parent, how
     return None, None
@@ -203,7 +204,7 @@ def build(root, task, arm, plugin, model):
             pressed.append(RESUME)
             return RESUME
 
-    prompt = {"raw": task["request"], "raw+ask": task["request"] + "\n\n" + ASK}.get(arm, "/skill-issue:cook " + task["request"])
+    prompt = {"raw": task["request"], "raw+ask": task["request"] + "\n\n" + ASK, "told": task["request"] + "\n\nWhat I have in mind:\n" + task["facts"].strip()}.get(arm, "/skill-issue:cook " + task["request"])
     who = {"who": "a person who does not program and", **task}
     extra = ["--append-system-prompt", BROWSER, *(["--plugin-dir", "/tmp/plugin"] if plugin else [])]
     did = session(work, plugin, who, prompt, model, TOOLS, notes, lambda text: stamps(root) == before, *extra,
@@ -311,7 +312,7 @@ Rules
 - Try each check for real, in a new browser context when what is stored matters. Judge what the person would see and get, not how it is built. Any way that fulfils the check counts, whatever it looks like or is called.
 - true only when you saw it yourself. Not reachable, not found after a real search, or doubtful after a second try: false, with the reason.
 - Before you give false, make sure it is the result and not your script: another selector, a longer wait, a scroll, a look at the screenshot.
-- On a page with no real content, or without the thing that was asked for, every check is false, also one about the absence of a fault.
+- On a page with no real content, or without the thing that was asked for, every check is false, also one about the absence of a fault. Only a check marked [worked before] holds on its own, without the new thing.
 - Also save two screenshots of the main moment of use ({moment}), at its best and with nothing of your own in the way: /tmp/work/shots/phone-main.png (viewport 390x844, isMobile, hasTouch, deviceScaleFactor 2) and /tmp/work/shots/desktop-main.png (viewport 1440x900). The viewport only, not the full page.
 
 At the end write /tmp/work/verdict.json: {{"<number of the check>": {{"ok": true or false, "saw": "the evidence, one sentence"}}, ...}} with every check, then answer "done"."""
@@ -320,7 +321,7 @@ At the end write /tmp/work/verdict.json: {{"<number of the check>": {{"ok": true
 def ask_grader(result, task, checks):
     root = result.root / "grader"
     (root / "tmp/work/shots").mkdir(parents=True, exist_ok=True)
-    listed = "\n".join(f"{i}. {c['name'].removeprefix('keep: ')}\n   {c['how']}" for i, c in enumerate(checks, 1))
+    listed = "\n".join(f"{i}. {c['name'].replace('keep:', '[worked before]')}\n   {c['how']}" for i, c in enumerate(checks, 1))
     prompt = GRADER.format(request=task["request"], url=result.url, checks=listed, moment=task.get("moment", "the person does what they came for"))
     usd = 0.0
     for _ in range(2):
@@ -542,11 +543,11 @@ def self_test():
     assert seconds == 4 and 1 < usd < 3, "an answer inside a turn"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        for f in ("home/site/start.sh", "home/site/web/index.html", "tmp/work/node_modules/x/start.sh", "tmp/claude-1000/start.sh", "tmp/plugin/start.sh", "home/.npm/start.sh"):
+        for f in ("home/site/start.sh", "tmp/trial/start.sh", "home/site/web/index.html", "tmp/work/node_modules/x/start.sh", "tmp/claude-1000/start.sh", "tmp/plugin/start.sh", "home/.npm/start.sh"):
             (root / f).parent.mkdir(parents=True, exist_ok=True)
             (root / f).write_text("x")
         assert project(root)[0] == root / "home/site"
-        (root / "home/site/start.sh").unlink()
+        (root / "home/site/start.sh").unlink(), (root / "tmp/trial/start.sh").unlink()
         assert project(root) == (root / "home/site/web", "exec python3 -m http.server $PORT")
         old = SHIM[0]
         try:
