@@ -421,7 +421,7 @@ async function checkNow($: EngineInterface, input: Call) {
     if (tests.length > 0) out.push('Not committed, so not protected against a later change: ' + tests.slice(0, 5).join(', ') + '. Commit them, then check this step again.')
   }
   const after = await open($, path)
-  return out.join('\n\n') + '\n\nNext: ' + ((after && nextStep(after.plan)?.name) || 'nothing left. Reviews of the finished result still due? Then those first, and "all" last')
+  return out.join('\n\n') + '\n\nNext: ' + ((after && nextStep(after.plan)?.name) || (isAll ? 'nothing left.' : 'every step has its answer. What the goal asks after the last step comes now, then step "all"'))
 }
 
 // A turn of the work ended. A chapter just finished: the next one is offered, unless the user asked for no stops

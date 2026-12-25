@@ -162,7 +162,7 @@ export const goal = (plan: Plan, path: string, hasStops: boolean) => {
     '- What the plan does not settle: take what fits "What you said" best and can be undone, and give it to the tool as `decision`, with its reason, in one line.',
     '- With the last step of a chapter give the tool `start` (one command that opens the result from nothing), `try` (one thing to try now) and, when there is a screen, `shot`: a real screenshot saved as ' + path.replace(/\.md$/, '') + '-' + (last + 1) + '.png. Stop every server and watcher you started before your last message.',
     '',
-    'End with how to open it, three short things to try now, the screenshot as a link, then what is blocked, left out or was not checked. Plain words, no file list. Everything the user reads is in the language of the plan.',
+    'Your last message is for someone who was away: 15 lines at most. How to open it, three short things to try now, the screenshot as a link, then what is blocked, left out or was not checked, and what to do about it. Plain words, nothing about how it was built or reviewed, no file list. Everything the user reads is in the language of the plan.',
   ].join('\n')
 }
 
