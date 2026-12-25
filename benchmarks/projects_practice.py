@@ -39,6 +39,20 @@ TASKS = {
 - English only.
 - What would disappoint me: a site that could be of any music school.""",
     ),
+    "honey": dict(
+        request="a page for the honey I sell",
+        facts="""
+- I am Tove Lind, eleven hives on the roof of an old brewery in Malmö. The honey is called Taklöv.
+- Two honeys a year: spring, pale and mild, 95 kronor for 350 g; and late summer, dark, with linden and a little bitter, 120 kronor for 350 g. Late summer is sold out until August.
+- You buy by coming to the brewery yard, Bragegatan 9, on Saturdays 10 to 13. Not when it rains. No shipping, no online shop, no reservations. Swish only, no cash and no cards.
+- People see the address on the jar's label and scan a code: they are on their phone, often with the jar in front of them.
+- They ask me each time: why did it go hard? It is real honey, put it in warm water, never above 40 degrees.
+- I love old seed packets: one big drawing, strong lettering, two inks on cream paper. I hate cartoon bees, hexagon patterns and golden drips.
+- Never write "liquid gold", "natural goodness" or "from our family to yours". It is only me.
+- Swedish first, with English one tap away.
+- No photos: draw something.
+- What would disappoint me: that it looks like an online shop where you cannot buy.""",
+    ),
 }
 for name, task in TASKS.items():
     task.setdefault("checks", [{"name": f"wish {i + 1}", "how": line.strip("- ")} for i, line in enumerate(task["facts"].strip().splitlines())])

@@ -2,10 +2,11 @@
 
 ## Ask
 
+- In the first round, one question that lets them talk: "A stranger asks what you do. What do you tell them?", to be typed as they would say it: who they are, where, since when, how it works, what is special. One paragraph of theirs gives more than ten choices, so its options only show how to begin. What it leaves out is asked after.
 - Who lands on it, from where (a search, a card, a friend), and the one thing they should do before they leave.
 - What that visitor must feel or believe, and what makes this person or place different from the next one. Ask for the story, a real example, a sentence a client said.
 - A site they admire, in any field, and one they cannot stand, with what bothers them.
-- The facts a visitor needs before getting in touch, each one asked when it is not given: name, place, price, days and hours, when it is closed, since when, how to be reached. The texts, photos and logo they have ready.
+- The facts a visitor needs before getting in touch, each one asked when it is not given: the name of the person and of the place, where, price, how one pays, days and hours, since when, how to be reached, what people always ask, what is not possible. The texts, photos and logo they have ready.
 - The exceptions to those facts, in the same question as the fact: weeks or days off, who it is not for, what costs extra.
 - The voice: the sentence they always say about what they do, asked straight, word for word, and the words they never want to read about themselves. The languages.
 - What must not appear.
