@@ -4,7 +4,7 @@ Use a loop only when all five hold: a machine check decides done and the agent c
 
 The pipeline: plan, fresh context, loop, report. Deliver two things.
 
-1. A plan file, in `~/.claude/plans/<name>.md` unless the profile names another folder. Show it whole in its own code block, right under a line that holds only "Plan file: `<path>`". Sending the prompt is the user's approval: the plugin then writes the file. It holds:
+1. A plan file, always `~/.claude/plans/<name>.md`: the plugin writes nowhere else. Show it whole in its own code block, right under a line that holds only "Plan file: `<path>`". Sending the prompt is the user's approval: the plugin then writes the file. It holds:
    - goal, scope and non-goals
    - decisions already made, so a fresh session keeps them
    - ordered checkbox steps, each small, finished on its own, with its check

@@ -1,16 +1,20 @@
 // Vercel Function behind the skill-issue plugin's search tool. It asks skills.sh for skills that fit one
-// need and keeps only widely installed ones with Pass from all three audits. The CDN caches each query
+// need and keeps widely installed ones, from known authors, that no audit failed; each comes with its verdicts. The CDN caches each query
 // for a day, so skills.sh sees about one request per query per day, whatever the number of users.
 declare const process: { env: Record<string, string | undefined> }
 
 const API = 'https://skills.sh/api/v1/skills'
 const AUDITS = ['agent-trust-hub', 'socket', 'snyk']
+const NAMES: Record<string, string> = { 'agent-trust-hub': 'Gen', socket: 'Socket', snyk: 'Snyk' }
 const MIN_INSTALLS = 1000
+// The plugin refuses every other author too (hooks/owners.ts, the same list: test-search.ts compares them). Filtered here
+// first, a good skill is not pushed out of the answer by five that the plugin would hide
+export const OWNERS = ['anthropics', 'mattpocock', 'nextlevelbuilder', 'emilkowalski', 'jakubkrehel', 'addyosmani', 'vercel-labs', 'greensock', 'obra', 'juliusbrussee', 'hardikpandya', 'heygen-com', 'vercel', 'openai', 'google', 'google-gemini', 'microsoft', 'github', 'supabase', 'stripe', 'cloudflare', 'expo', 'huggingface', 'getsentry']
 const DAY = 'public, s-maxage=86400, stale-while-revalidate=86400'
 // One skill page did not answer: a short cache, so the full answer comes back soon
 const SHORT = 'public, s-maxage=300'
 
-type Skill = { id: string; name?: string; installs?: number; isDuplicate?: boolean }
+type Skill = { id: string; name?: string; installs?: number; isDuplicate?: boolean; verdicts?: string }
 
 // Over the quota every answer would be poor: the caller gets a 502, which nobody caches. One broken skill page loses that skill only.
 async function ask(path: string, init: RequestInit): Promise<Response> {
@@ -56,11 +60,11 @@ export async function GET(request: Request): Promise<Response> {
     const tries = words.length > 2 ? [q, words.slice(0, 2).join(' '), words.slice(-2).join(' ')] : [q]
     let kept: Skill[] = []
     for (const t of tries) {
-      const found = await fetch(`${API}/search?q=${encodeURIComponent(t)}&limit=15`, init)
+      const found = await fetch(`${API}/search?q=${encodeURIComponent(t)}&limit=50`, init)
       if (!found.ok) return json({ error: `skills.sh search answered ${found.status}` }, 502, 'no-store')
       const body = (await found.json()) as { data?: Skill[] | null }
       // GitHub skills only (owner/repo/skill), since those are the ones with a one-step install
-      const candidates = (body.data ?? []).filter(s => /^[a-z\d][\w.-]*(\/[a-z\d][\w.-]*){2}$/i.test(s.id) && (s.installs ?? 0) >= MIN_INSTALLS && !s.isDuplicate)
+      const candidates = (body.data ?? []).filter(s => /^[a-z\d][\w.-]*(\/[a-z\d][\w.-]*){2}$/i.test(s.id) && (s.installs ?? 0) >= MIN_INSTALLS && !s.isDuplicate && OWNERS.includes(s.id.split('/')[0]?.toLowerCase() ?? '')).slice(0, 15)
       const passed = await Promise.all(
         candidates.map(async s => {
           const r = await ask(`/audit/${s.id}`, init).catch(late)
@@ -69,10 +73,12 @@ export async function GET(request: Request): Promise<Response> {
           const page = await r.json().catch(late)
           if (page === undefined) isWhole = false
           const { audits } = (page ?? {}) as { audits?: { slug: string; status: string }[] | null }
-          return AUDITS.every(a => (audits ?? []).some(x => x.slug === a && x.status === 'pass')) ? s : null
+          const of = AUDITS.map(a => (audits ?? []).find(x => x.slug === a)?.status ?? 'missing')
+          // The same rule as the shipped catalog: a warning is shown, a failure or no verdict is out
+          return of.every(v => v === 'pass' || v === 'warn') ? { ...s, verdicts: AUDITS.map((a, i) => NAMES[a] + (of[i] === 'pass' ? ' Pass' : ' Warn')).join(' / ') } : null
         }),
       )
-      kept = passed.filter((s): s is Skill => s !== null)
+      kept = passed.filter(s => s !== null)
       if (kept.length > 0) break
     }
     // skills.sh order is relevance; sorting by installs instead lifts popular skills that miss the need
@@ -86,6 +92,7 @@ export async function GET(request: Request): Promise<Response> {
           id: s.id,
           name: s.name ?? skill,
           installs: s.installs,
+          audits: s.verdicts,
           description,
           page: `https://skills.sh/${s.id}`,
           install: `npx skills add ${owner}/${repo} --skill ${skill} -a claude-code -g -y`,
@@ -96,7 +103,7 @@ export async function GET(request: Request): Promise<Response> {
     // Nothing found and a page missing says nothing about the need: nobody caches it
     if (skills.length === 0 && !isWhole) return json({ error: 'skills.sh did not answer in time' }, 502, 'no-store')
     const live = skills.filter(s => !/^deprecated/i.test(s.description ?? '')).slice(0, 5)
-    return json({ query: q, source: 'skills.sh', audits: 'Gen Agent Trust Hub, Socket and Snyk all Pass', skills: live, ...(isWhole ? {} : { partial: true }) }, 200, isWhole ? DAY : SHORT)
+    return json({ query: q, source: 'skills.sh', audits: 'Gen Agent Trust Hub, Socket and Snyk: none failed, verdicts with each skill', skills: live, ...(isWhole ? {} : { partial: true }) }, 200, isWhole ? DAY : SHORT)
   } catch (e) {
     return json({ error: String(e) }, 502, 'no-store')
   }

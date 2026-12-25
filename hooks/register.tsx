@@ -23,7 +23,7 @@ const MAP = 'skill-issue-map'
 // These change no file of a project
 const QUIET = /^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch|AskUserQuestion|Skill|TodoWrite|Task(Create|Update|Get|List|Output)|mcp__skill-issue__\w+)$/
 
-// Our Vercel function in backend/: it searches skills.sh and keeps skills with three Pass audits.
+// Our Vercel function in backend/: it searches skills.sh and keeps skills that failed no audit.
 export const SEARCH_URL = 'https://skill-issue-search.vercel.app/api/search'
 const DAY = 86_400_000
 const KEPT = 50
