@@ -21,10 +21,10 @@ scripts/eval-numbers.sh -j 4
 ```
 
 - `--case <glob>` picks cases. Given twice, only the last `--case` counts.
-- `--max-cost-usd` caps the spend; the script sets $12 by default. A full pass of one run each costs about $7.50.
+- `--max-cost-usd` caps the spend; the script sets $12 by default. A full pass, 60 cases once each, costs about $8.
 - The script uses `--ablation none`. Run `claude plugin eval` by hand for the no-plugin arm.
 
-A case costs about $0.18 with the judge. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
+A case costs about $0.13 with the judge. `/prompt` runs on Sonnet whatever `--model` says: its `model: sonnet` frontmatter wins.
 
 The `profile-*` cases write an invented profile through `scaffold_script`, which the script turns on with `--scaffold`.
 
@@ -74,6 +74,21 @@ Tasks live in `scripts/gain-tasks/`: `reply` (an explanation, for reply length),
 - ponytail writes much less code, at the price of extra turns on a small task. The cost figure is for a one-function task; on real changes the saving in code to review is the point, and it is not measured here.
 - context-mode needs Node 24.15 or later; measured with Node 24.22.3. On the log task it keeps the raw log out of the context: every run with it took 3 turns and about 71k input tokens, while runs without it took 5 to 17 turns and 116k to 260k. Its own benchmarks are not repeated here.
 - These are single tasks on one machine and one model; gains differ by user, which is why setup offers a tool only on a matching signal and `/skill-issue:skills` shows what it costs and asks whether to keep it.
+
+## Results, 2026-12-25, version 0.10.0
+
+One run per case, `--ablation none`, Claude Code 2.1.358. "Before" is the first 0.10.0 draft (057b752), the same night on the same machine.
+
+| | Cases | Score | Time to the prompt, median | USD, mean, without the judge |
+|---|---|---|---|---|
+| `/prompt`, before | 50 | 97.0% | 16.6 s | 0.074 |
+| `/prompt`, now | 50 | 98.0% | 16.4 s | 0.074 |
+| `/cook` up to the plan, before | 5 | 95.0% | 23.7 s | 0.063 |
+| `/cook` up to the plan, now | 7 | 100% | 52.6 s | 0.182 |
+
+- One case fails in both, `unsaid-none`: the judge takes the closing tip about `/skill-issue:setup` for a skill the prompt names.
+- `/cook` takes twice as long to plan because it writes a longer plan, about 6,000 tokens against 3,600. The plan of a `/cook` case is judged, not what it builds: that is measured in [Whole projects](#whole-projects).
+- One run a case moves by a point or two from pass to pass, so the difference on `/prompt` proves nothing. The pass shows only that nothing got worse.
 
 ## Results, 2026-12-22
 
