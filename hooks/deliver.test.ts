@@ -176,7 +176,7 @@ test('Here leaves the conversation alone when the turn held other work or anothe
   // Looking around is no work, and neither is looking for a tool
   w.rows = OLD
   const around = async () => {
-    for (const command of ['cd ~/app && git status --short; ls -la | head -20 2>/dev/null', "command -v gh node npm; gh auth status 2>&1 | grep -E 'Logged in|not logged' ; node -v", "sed -n '1,40p' src/a.ts"]) await $.tool.call({ tool: 'Bash', command } as any)
+    for (const command of ['cd ~/app && git status --short; ls -la | head -20 2>/dev/null', "command -v gh node npm; gh auth status 2>&1 | grep -E 'Logged in|not logged' ; node -v", "sed -n '1,40p' src/a.ts", 'node --version; java -version; which firefox chromium; true', 'df -h ~ /tmp; nproc; free -h; uname -m; fc-list | grep -i fraunces | head -3; realpath .; date']) await $.tool.call({ tool: 'Bash', command } as any)
     for (const tool of ['searchTools', 'describeTool', 'Poll']) await $.tool.call({ tool, query: 'x' } as any)
   }
   await run($, w, { during: around as any })
@@ -473,6 +473,7 @@ for (const command of [
   "ls # what's here\nnpm run migrate # it's needed",
   'echo \\"; npm run migrate; echo \\" "x"',
   'deploy.sh -v',
+  'date -s 12:00',
   'pytest -v',
   'git show HEAD:a.txt | sort -o b.txt',
 ])

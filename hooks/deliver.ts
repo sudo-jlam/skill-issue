@@ -171,7 +171,7 @@ export function started(request: string) {
 }
 
 // Commands that only look around, each part of a line. Anything not known here is work
-const LOOKS = /^(cd|ls|cat|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort(?!.*\s(-\w*o|--output))|tree(?!.*\s-o)|du|jq|cut|sed -n [\d,$]+p|find(?!.*\s-(delete|exec|ok|fprint|fls))|git (status|log|diff|show|rev-parse|ls-files)(?!.*\s--output)|gh (auth status|(pr|repo|issue) (list|view))|claude plugin list|[\w.-]+ (-V|--version)$|(node|npm|git|python3?) -v$)(?=\s|$)/
+const LOOKS = /^(cd|ls|true|cat|df|free|nproc|uname|fc-list|realpath|date(?!.*\s(-s|--set))|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort(?!.*\s(-\w*o|--output))|tree(?!.*\s-o)|du|jq|cut|sed -n [\d,$]+p|find(?!.*\s-(delete|exec|ok|fprint|fls))|git (status|log|diff|show|rev-parse|ls-files)(?!.*\s--output)|gh (auth status|(pr|repo|issue) (list|view))|claude plugin list|[\w.-]+ (-V|--?version)$|(node|npm|git|python3?) -v$)(?=\s|$)/
 const looks = (command: string) => {
   // A range of lines in quotes is still only a range
   const line = command.replace(/(sed -n )(['"])([\d,$]+p)\2/g, '$1$3').replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, 'q').replace(/\d?>&\d|&?\d?>\s*\/dev\/null/g, ' ')

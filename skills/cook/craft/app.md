@@ -2,6 +2,7 @@
 
 ## Ask
 
+- The device it lives on, by name, and whether other people or devices see the same things.
 - The moment of use: when, where, in which hand, how long. What they use today and what annoys them there.
 - One real day with it: three real entries they would type, in their words. Real examples show the rules that nobody thinks of saying.
 - What they see first when they open it, and the one gesture they will do fifty times a week.
@@ -12,6 +13,7 @@
 
 ## Plan
 
+- The lightest form that gives the moment: a page that opens by itself and can stay on the home screen, or a file they double-click. A native app, a server or an account only when a wish cannot be had without it, and then the plan says what they will have to install or plug in. How it gets onto their device is one of the first steps, and part of the result.
 - Chapter 1 is the gesture they repeat, complete, in the real look, with data that stays. Never "a page with a form" first and the look later.
 - At least half of the steps are something the user sees or does. Safety of the data takes one or two steps, not the whole plan.
 
