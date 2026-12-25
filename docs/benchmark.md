@@ -4,9 +4,56 @@ Measured from 2026-12-22 to 25, on two models. Two things were measured: `/promp
 
 **Short answer for `/prompt`: on vague requests it beats adding "Ask me questions first if anything is unclear." to your request, by 7 points in the latest series (95% of the checks against 88%, Sonnet 5.6) and by 14 in the one before. That sentence is free, though, and `/prompt` costs about 2.7 times as much and takes about 2.7 times as long. On small, clear requests there is nothing to gain with Sonnet.**
 
-**Short answer for `/cook`: WHOLE-SHORT**
+**Short answer for `/cook`: on eight vague requests for a whole project, it met 85% of the owner's unsaid wishes against 67% for the request with that same sentence (76% against 61% on a first set), and its results looked better in 22 of 24 blind pairs. It takes about 20 minutes and $2.70 instead of 1 minute and $0.20. For a website it met no more wishes than the free sentence, but looked better.**
 
-WHOLE-SECTION
+## Whole projects
+
+Does `/cook` make a better website, app, game or feature than the same sentence typed into Claude Code? Each request is one vague sentence, such as "a website for my piano lessons" (an example, not one of the tasks). An owner played by an AI has 15 or 16 precise wishes and tells them only when asked. The finished result is opened in a real browser by a grader that does not know who built it and checks each wish. Then the screenshots of two results are compared in blind pairs, in both orders. Sonnet 5.6 everywhere, 3 runs per request. Times and costs hold the questions and the build, at API prices.
+
+There are two sets of four requests: a site, an app, a game and a feature in an existing project. A Claude session that had not seen the changes to `/cook` wrote them, checked that a build that was told every wish passes, and committed them before the first run.
+
+### Second set: 0.10.0
+
+| Sonnet 5.6, 12 runs each | Wishes met | Questions | Median time | Median cost |
+|---|---|---|---|---|
+| The request alone | 42.9% (40 to 46) | 0 | 1 min | $0.11 |
+| Request + "ask me questions first" | 67.0% (63 to 71) | 4 | 1 min | $0.19 |
+| `/cook` | **84.7%** (82 to 88) | 12 | 22 min | $2.71 |
+
+`/cook` is 17.7 points (12 to 23) above the request with questions, and wins 24 of the 24 blind pairs: 12 against the request alone, 12 against the request with questions.
+
+| Wishes met, by kind | Request alone | Request + "ask me questions first" | `/cook` |
+|---|---|---|---|
+| Website | 12% | 73% | 73% |
+| App | 50% | 65% | 83% |
+| Game | 47% | 58% | 89% |
+| Feature in an existing project | 62% | 73% | 94% |
+
+**For the website it met no more wishes than the free sentence**, whose session asked 10 questions there. It looked better in all 3 pairs, for 14 times the price. If the four requests are drawn again too, the difference is 4 to 28 points: four requests say that it helps, not by how much on yours.
+
+One sentence of `/cook` changed after this measurement: the text under the map now says that you need your phone to try a result made for it. Nothing about how it asks or builds.
+
+### First set: 0.10.0, a few hours before
+
+| Sonnet 5.6, 12 runs each | Wishes met | Questions | Median time | Median cost |
+|---|---|---|---|---|
+| The request alone | 45.5% (43 to 48) | 0 | 1 min | $0.13 |
+| Request + "ask me questions first" | 60.7% (54 to 66) | 4 | 1 min | $0.21 |
+| `/cook` before its rework (never released) | 58.7% (54 to 63) | 6 | 7 min | $1.07 |
+| `/cook` | **76.1%** (71 to 81) | 12 | 19 min | $2.82 |
+
+15.5 points (8 to 23) above the request with questions, and 17.4 (11 to 24) above its older self. In the blind pairs it won 12 of 12 against the request alone, 12 of 12 against its older self and 10 of 12 against the request with questions. Both losses were websites.
+
+The website was its weakest kind: 62% of the wishes. It asked one fact at a time and missed the ones nobody thinks of: who is behind it, how one pays, when it is closed. So the last round of questions now always asks what is missing, and a website starts with one open question. That was tried on other requests, never on these. The first set had been looked at by then and could not judge the change, so a second one was written.
+
+### What this does not show
+
+- The owner is an AI that answers every question patiently and at once. A person may stop after five.
+- Results were judged by Claude, in a browser and on screenshots. No person rated them.
+- Only Sonnet 5.6. One real project with Opus 5.6, a to-do app, took 1 h 29 min and $14.75.
+- Five checks of the second set can fail because of another one. They count the same for everybody.
+
+The harness is `benchmarks/projects.py`, the results are in `benchmarks/results/projects-*.jsonl`.
 
 ## Series 6: `/prompt` in 0.10.0, on requests it had never seen
 

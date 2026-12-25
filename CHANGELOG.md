@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.10.0] - 2026-12-24
+## [0.10.0] - 2026-12-25
 
 ### Added
 
@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Property tests for rules that must always hold, such as money that adds up: hundreds of made-up cases next to a few examples. `/prompt` asks for them too.
 - A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again. Nobody there means no. Built in one go, it writes down why, goes on, and asks you once at the end.
 - A notification and a short sound when a chapter is ready or `/cook` needs you.
-- `/cook` as a whole, compared with a plain request: BENCHMARK-TO-FILL
+- `/cook` compared with a plain request on eight whole projects: it met 85% of the owner's unsaid wishes against 67% for the request with "ask me questions first" (76% against 61% on a first set), and looked better in 22 of 24 blind pairs, for about 20 minutes and $2.70 instead of 1 minute and $0.20 ([docs/benchmark.md](docs/benchmark.md#whole-projects)).
 - Start shows the folder and every check it will run, and asks. A plan changed later shows what is new. Claude's other commands follow the permission mode of your session.
 - `/prompt -q <request>` (or `--quick`) writes a short prompt with no questions. A rule only you know is not guessed: the prompt has the AI that runs it ask you before it edits. Not benchmarked yet.
 - `/prompt --full <request>` always asks its questions, even when the request looks complete. Either flag counts only as the first word, and wins over the Questions setting for that run.

@@ -52,18 +52,20 @@ A step turns to ✓ only when its test was run by the plugin and passed. Claude 
 
 ## Does it help?
 
-Measured for `/prompt` only: vague requests for a small program, then hidden tests on the finished code. Share of tests passed ([all the numbers, failures included](docs/benchmark.md)):
+Both were measured on vague requests nobody had tuned them for, against the same request followed by "Ask me questions first if anything is unclear.", which is free. Sonnet 5.6, prices at API rates ([all the numbers, failures included](docs/benchmark.md)):
 
-| | Sonnet 5.6 | Haiku 5.5 |
+| | Request + that sentence | With skill-issue |
 |---|---|---|
-| Your request + "Ask me questions first if anything is unclear." | 75% | 66% |
-| With skill-issue | **88%** | **96%** |
+| `/cook`: wishes met in a finished site, app, game or feature | 67%, 1 minute, $0.20 | **85%**, 22 minutes, $2.70 |
+| `/prompt`: hidden tests passed on a small program | 88%, 44 seconds, $0.14 | **95%**, 2 minutes, $0.37 |
 
-- The two columns are different requests and versions (Sonnet on 0.9.1, Haiku on 0.9.0), so do not compare them with each other.
-- It is slower and costs more. Sonnet: about 90 seconds instead of 34, and 31 cents a run instead of 12 at API prices. Haiku: about 3 minutes instead of 40 seconds, and 18 cents instead of 1.
-- With Sonnet, a small and clear request gains nothing: send it as it is.
-- The programs are small (about 500 lines) and the person answering the questions was played by an AI.
-- These numbers are from before `/cook` and the memory existed. `/cook` works on real projects, but it has not been compared with a plain request yet, so there is no number for it.
+<p align="center"><img src="assets/cook-game.jpg" alt="The same request for a small game: made by /cook on the left, by the plain request on the right, on a computer and on a phone" width="760"><br><em>The same sentence and the same answers to give: /cook on the left, the plain request on the right.</em></p>
+
+- In blind comparisons of screenshots, the result of `/cook` won 22 of 24 times.
+- For a website, `/cook` met no more wishes than the free sentence: it only looked better.
+- A small and clear request gains nothing: send it as it is.
+- The person answering the questions was played by an AI, and the results were judged by an AI in a real browser.
+- With a stronger model it costs more: a to-do app with Opus 5.6 took an hour and a half and $15.
 
 **What it does not do.** A test can be too weak and still pass, so try the result yourself. It tells Claude to ask before it publishes, pays or deletes, but that is an instruction and not a lock: keep real passwords and keys out of the project. No skill or plugin is installed without your OK; `/cook` may add packages inside the project it builds. [Privacy](docs/privacy.md).
 
