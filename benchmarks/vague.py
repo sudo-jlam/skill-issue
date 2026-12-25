@@ -8,7 +8,7 @@ usage: benchmarks/vague.py OUT.jsonl [--runs 10] [--model claude-sonnet-5-6] [--
 Same sandbox and rules as run.py. In every arm the session has the AskUserQuestion tool. The owner is another model
 that knows the facts of the task and gives one only when asked, so an arm gets the facts by asking for them.
 """
-import argparse, concurrent.futures, importlib, json, random, re, shutil, statistics, subprocess, sys, tempfile, threading, time
+import argparse, concurrent.futures, importlib, json, os, random, re, shutil, signal, statistics, subprocess, sys, tempfile, threading, time
 from collections import defaultdict
 from pathlib import Path
 
@@ -59,7 +59,7 @@ def private(text):
 
 def owner(task, message, questions, notes):
     """Answers as the owner. questions: list of texts, or None for a plain reply."""
-    shape = ("Reply with a JSON array of strings only, one answer per question, in order." if questions else "Reply with your message only.")
+    shape = ("Reply with a JSON array of strings only, one answer per question, in order." if questions else "Reply with your message only." + task.get("reply", ""))
     system = OWNER.format(who=task.get("who") or f"the owner of a small {BUSINESS}", request=task["request"], facts=task["facts"].strip(), shape=shape)
     for _ in range(3):
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,9 +103,11 @@ def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra, bo
     cmd = [*(box or cmd), "claude", "-p", "--setting-sources", "project", "--model", model, "--effort", "medium", "--input-format", "stream-json", "--output-format", "stream-json",
            "--verbose", "--permission-prompt-tool", "stdio", *([] if box else ["--no-session-persistence"]), "--max-budget-usd", str(budget), "--permission-mode", "acceptEdits", *extra,
            "--allowedTools", *tools]
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
     late = []
-    timer = threading.Timer(limit, lambda: (late.append(1), p.kill()))
+    # The whole group: what opened the sandbox can end without taking the session with it
+    kill = lambda: p.poll() is None and os.killpg(p.pid, signal.SIGKILL)
+    timer = threading.Timer(limit, lambda: (late.append(1), kill()))
     timer.start()
     start, owner_time, usd, turns, texts, error, ident, agents = time.monotonic(), 0.0, 0.0, 0, [], "ended without a result", None, set()
     note = lambda m: saw and saw(m, time.monotonic() - start - owner_time)
@@ -180,12 +182,21 @@ def session(work, plugin, task, prompt, model, tools, notes, waiting, *extra, bo
     except BrokenPipeError:
         pass
     finally:
+        took = time.monotonic() - start - owner_time
         timer.cancel()
-        p.kill()
+        # The end of its input ends the session, so that its transcript is whole
+        last = threading.Timer(10, kill)
+        last.start()
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+        p.stdout.read()
+        last.cancel(), kill()
         p.wait()
     if late:
         error = f"stopped after {limit} s"
-    return {"session": ident, "error": error, "seconds": time.monotonic() - start - owner_time, "usd": usd, "turns": turns, "text": "\n\n---\n\n".join(texts)}
+    return {"session": ident, "error": error, "seconds": took, "usd": usd, "turns": turns, "text": "\n\n---\n\n".join(texts)}
 
 
 def code(folder):

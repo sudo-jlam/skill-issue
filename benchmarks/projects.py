@@ -205,7 +205,7 @@ def build(root, task, arm, plugin, model):
             return RESUME
 
     prompt = {"raw": task["request"], "raw+ask": task["request"] + "\n\n" + ASK, "told": task["request"] + "\n\nWhat I have in mind:\n" + task["facts"].strip()}.get(arm, "/skill-issue:cook " + task["request"])
-    who = {"who": "a person who does not program and", **task}
+    who = {"who": "a person who does not program and", "reply": " It may ask several things in one message: answer every one of them, each in one or two short sentences.", **task}
     extra = ["--append-system-prompt", BROWSER, *(["--plugin-dir", "/tmp/plugin"] if plugin else [])]
     did = session(work, plugin, who, prompt, model, TOOLS, notes, lambda text: stamps(root) == before, *extra,
                   box=enter, budget=15, limit=4500, most=8, press=press if plugin else None, saw=saw)
