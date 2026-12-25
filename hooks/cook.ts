@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Dish, Ready } from '../types'
 import { agrees, guard, head, isTest, loose, restart, review } from './guard'
 import { absolute, inside, shellPath, slug } from './lib'
-import { blocked, boxes, current, decisions, factsOf, gaps, goal, isOver, nextStep, noted, numbered, parsePlan, problems, reopened, tree } from './plan'
+import { blocked, boxes, current, decisions, factsOf, gaps, goal, isOver, line, nextStep, noted, numbered, parsePlan, problems, reopened, tree } from './plan'
 import type { Facts, Plan, Step } from './plan'
 
 const dish = atom({ plugin: 'skill-issue', key: 'dish' } as const, null as Dish | null)
@@ -14,13 +14,15 @@ const dish = atom({ plugin: 'skill-issue', key: 'dish' } as const, null as Dish 
 type Kept = { path: string; name: string }
 type Result = { mark: Step['mark']; fails: number; at: number; commit?: string }
 type Approved = Pick<Step, 'kind' | 'check'>
-type Book = { folder?: string; needs?: number; allAt?: number; facts?: Record<string, string>; approved: Record<string, Approved>; results: Record<string, Result> }
+type Book = { folder?: string; needs?: number; allAt?: number; facts?: Record<string, string>; decisions?: string[]; approved: Record<string, Approved>; results: Record<string, Result> }
 
 const same = (a: Approved | undefined, b: Approved) => a?.kind === b.kind && a.check === b.check
 const lost = (plan: Plan, book: Book) => {
   const there = new Set(numbered(plan).map(n => n.key))
   return Object.keys(book.approved).filter(k => !there.has(k))
 }
+// From the file, where the user reads them, and from the record, in case the file was closed to us
+const decided = (at: { text: string; book: Book }) => [...decisions(at.text), ...(at.book.decisions ?? [])]
 // The plan with the marks this plugin recorded, whatever its boxes say
 export const recorded = (plan: Plan, book: Book): Plan => ({
   ...plan,
@@ -28,7 +30,9 @@ export const recorded = (plan: Plan, book: Book): Plan => ({
     ...c,
     steps: c.steps.map(s => {
       const key = c.name + ' › ' + s.name
-      return { ...s, mark: same(book.approved[key], s) ? (book.results[key]?.mark ?? ' ') : ' ' }
+      const mark = book.results[key]?.mark ?? ' '
+      // Added by hand after Start: it was never approved, so it can only be blocked
+      return { ...s, mark: same(book.approved[key], s) || (!book.approved[key] && mark === '!') ? mark : ' ' }
     }),
   })),
 })
@@ -65,11 +69,12 @@ export const isPending = () => pending !== undefined
 export const fresh = () => {
   latest = waiting = undefined
 }
-export const forget = () => {
+// isReport: a background task says it is done, nobody wrote anything
+export const forget = (isReport = false) => {
   // The turn that made it was cut short
   if (pending) waiting = { ...pending, turns: 5 }
   pending = undefined
-  if (waiting && --waiting.turns < 0) waiting = undefined
+  if (waiting && !isReport && --waiting.turns < 0) waiting = undefined
 }
 
 // The `plan` tool: the plan is checked and kept, and the answer is the map for the reply
@@ -91,7 +96,8 @@ export async function keep($: EngineInterface, text: string) {
   return 'Kept. Show this map in a code block, exactly as it is:\n\n' + tree(now)
 }
 
-async function readyFor($: EngineInterface, path: string, text: string): Promise<Ready> {
+// isNew: the text is a version the user has not started yet, and not what the file holds
+async function readyFor($: EngineInterface, path: string, text: string, isNew = false): Promise<Ready> {
   const book = await bookOf($, path)
   const plan = reopened(recorded(parsePlan(text), book))
   const folder = plan.meta.folder ?? '~'
@@ -106,14 +112,14 @@ async function readyFor($: EngineInterface, path: string, text: string): Promise
     name: plan.title.replace(/["`]/g, '').slice(0, 40),
     folder: isThere ? folder : '~',
     plan: { path, text: text.trimEnd() },
-    cook: { hasMore, hasStops, isStarted: Object.keys(book.results).length > 0, chapter: Math.max(0, current(plan)) + 1, chapters: plan.chapters.length },
+    cook: { hasMore, hasStops, isNew, isStarted: Object.keys(book.results).length > 0, chapter: Math.max(0, current(plan)) + 1, chapters: plan.chapters.length },
   }
 }
 
 export async function served($: EngineInterface) {
   if (pending) waiting = { ...pending, turns: 5 }
   pending = undefined
-  return waiting && readyFor($, waiting.path, waiting.text)
+  return waiting && readyFor($, waiting.path, waiting.text, waiting.isNew)
 }
 export const isWaiting = () => waiting !== undefined
 
@@ -129,7 +135,7 @@ export async function approve($: EngineInterface, r: Ready, stops?: 'none' | 'ch
   }
   const isKnown = Object.keys(now.approved).length > 0
   // The file may have been edited while the button was there, unless the plan on offer is itself a new version
-  const file = isKnown && !waiting?.isNew ? (await open($, path))?.text : undefined
+  const file = isKnown && !r.cook?.isNew ? (await open($, path))?.text : undefined
   const text = (file ?? r.plan.text).trimEnd()
   const wanted = !stops ? text : /^stops:.*$/m.test(text) ? text.replace(/^stops:.*$/m, 'stops: ' + stops) : text.replace(/^(# .*)$/m, '$1\nstops: ' + stops)
   const plan = parsePlan(wanted)
@@ -150,7 +156,7 @@ export async function approve($: EngineInterface, r: Ready, stops?: 'none' | 'ch
   }
   // Another session may have worked on it while the question was open
   const late = await bookOf($, path).catch(() => now)
-  const book: Book = { folder: plan.meta.folder, needs: plan.needs.length, facts: late.facts, approved: {}, results: {} }
+  const book: Book = { folder: plan.meta.folder, needs: plan.needs.length, facts: late.facts, decisions: late.decisions, approved: {}, results: {} }
   const again = current(recorded(plan, late)) < 0
   for (const { key, step } of steps) {
     book.approved[key] = { kind: step.kind, check: step.check }
@@ -267,7 +273,7 @@ export async function protect($: EngineInterface, input: unknown) {
   const folder = now && (await absolute($, now.plan.meta.folder ?? '~'))
   // The plan itself may be the file to write back
   if (active && !now && isTest(((input as { file_path?: string }).file_path ?? '').replaceAll('\\', '/'))) return 'What was approved could not be read: ask the user before changing a test.'
-  return folder ? guard($, folder, commitsOf(now.book), input, isStopping(now.plan) ? undefined : decisions(now.text)) : undefined
+  return folder ? guard($, folder, commitsOf(now.book), input, isStopping(now.plan) ? undefined : decided(now)) : undefined
 }
 
 type Ran = { isGreen: boolean; isDenied: boolean; text: string }
@@ -304,12 +310,13 @@ export const stir = () => {
 type Call = { step?: string; note?: string; blocked?: string } & Facts
 // One at a time: two calls in one message would each write back an old record
 let queue: Promise<unknown> = Promise.resolve()
-export async function check($: EngineInterface, input: Call) {
-  const mine = queue.then(() => checkNow($, input))
+// signal: the user stopped the turn, and with it the command that runs
+export async function check($: EngineInterface, input: Call, signal?: AbortSignal) {
+  const mine = queue.then(() => checkNow($, input, signal))
   queue = mine.catch(() => undefined)
   return mine
 }
-async function checkNow($: EngineInterface, input: Call) {
+async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
   if (!active) {
     const one = await here($, await unfinished($))
     if (!one) return 'No plan is running here: read the plan file first.'
@@ -325,6 +332,7 @@ async function checkNow($: EngineInterface, input: Call) {
   if (gone.length > 0) return 'CHANGED: these approved steps are no longer in the plan: ' + gone.join('; ') + '. Put them back in the plan file, word for word, this one time. The user changes a plan with /cook.'
   if (book.folder !== now.plan.meta.folder) return 'CHANGED: the user approved the folder ' + book.folder + ', and the plan now says ' + now.plan.meta.folder + '. Put it back. The user changes a plan with /cook.'
   const facts = factsOf(input)
+  if (input.decision) book.decisions = [...(book.decisions ?? []), line(input.decision)]
   if (!input.step) {
     if (Object.keys(facts).length === 0 && !input.decision) return 'Give the number of a step, or "all".'
     book.facts = { ...book.facts, ...facts }
@@ -345,7 +353,7 @@ async function checkNow($: EngineInterface, input: Call) {
   const out: string[] = []
   const folder = (await absolute($, now.plan.meta.folder ?? '~')) ?? ''
   const commit = await head($, folder)
-  const seen = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) }), decisions(now.text)) : { isAgreed: false }
+  const seen = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) }), decided({ text: now.text, book })) : { isAgreed: false }
   if (seen.stop) return seen.stop
   // Four steps proved by one command run it once
   const ran = new Map<string, Ran>()
@@ -356,8 +364,11 @@ async function checkNow($: EngineInterface, input: Call) {
     const old = book.results[key] ?? { mark: ' ' as const, fails: 0, at: 0 }
     const approved = book.approved[key]
     const at = await $.clock.now()
-    if (!approved || !same(approved, step)) {
-      out.push('CHANGED ' + id + ': this step or its check is not the one the user approved. Put it back as it was: "' + (approved ? key + ' | ' + approved.kind + ': ' + approved.check : 'not in the approved plan') + '". The user changes a plan with /cook.')
+    if (!approved) {
+      if (input.blocked) results[key] = { ...old, mark: '!', at }
+      out.push(input.blocked ? 'BLOCKED ' + id + ': not approved yet' : 'NOT APPROVED ' + id + ': this step came into the plan after Start, so its check may not run. Leave it there, call again with `blocked`, go on with the rest, and say in your last message that /cook will ask about it.')
+    } else if (!same(approved, step)) {
+      out.push('CHANGED ' + id + ': the check of this step is not the one the user approved. Put it back as it was: "' + key + ' | ' + approved.kind + ': ' + approved.check + '". The user changes a plan with /cook.')
     } else if (input.blocked) {
       if (approved.kind === 'check' && old.fails < 2 && (book.needs ?? 0) === 0) out.push('NOT YET ' + id + ': blocked needs two failed checks, this step has ' + old.fails + '.')
       else {
@@ -376,7 +387,8 @@ async function checkNow($: EngineInterface, input: Call) {
       // Checks hold no ";", "|" or "||", so a folder that is gone fails the whole line
       const command = 'cd ' + shellPath(now.plan.meta.folder ?? '~') + ' && ' + approved.check
       const isAgain = ran.has(command)
-      const run = ran.get(command) ?? asked.get(command) ?? outcome(await $.agent.call({ tool: 'Bash', input: { command, description: 'Check step ' + id + ': ' + step.name, timeout: 600_000 } }))
+      const run = ran.get(command) ?? asked.get(command) ?? outcome(await $.agent.call({ tool: 'Bash', input: { command, description: 'Check step ' + id + ': ' + step.name, timeout: 600_000 } }, { signal }))
+      if (signal?.aborted) return 'Stopped by the user: nothing was recorded.'
       ran.set(command, run)
       // Not seen to run: ask again, and only after a third time call it a command that cannot run here
       if (run.isDenied && !asked.get(command) && (tries.get(command) ?? 0) < 2) {
@@ -434,6 +446,10 @@ export async function chapterOver($: EngineInterface): Promise<Ready | undefined
   const isSame = at === chapter || (at < 0 && chapter >= now.plan.chapters.length)
   // A word in between does not take the button away
   if (isSame) return active.isPaused ? readyFor($, path, now.text) : undefined
+  // The last results came after the last run of everything
+  const isProved = !Object.values(now.book.results).some(r => r.at > (now.book.allAt ?? 0))
+  // Every step has its answer, and the reviewers of the finished result are still at work: the news waits for "all"
+  if (at < 0 && !isProved) return undefined
   active = { ...active, chapter: at }
   // Something that worked is broken again: that is work, not news
   if (at >= 0 && at < chapter) {
@@ -442,11 +458,9 @@ export async function chapterOver($: EngineInterface): Promise<Ready | undefined
   }
   const hasStops = isStopping(now.plan)
   if (at >= 0 && !hasStops) return undefined
-  // The last results came after the last run of everything
-  const isProved = !Object.values(now.book.results).some(r => r.mark === 'x' && r.at > (now.book.allAt ?? 0))
   const left = blocked(now.plan)
   const doubt = isProved ? '' : ' Its earlier checks were not run again.'
-  await call($, now.plan.title, at >= 0 ? 'Chapter ' + at + ' is ready to taste.' + doubt : left.length > 0 ? 'Done, except what is blocked: ' + left.join('; ') + '. /cook goes on with it.' : 'Served. Everything on the map is done.' + doubt)
+  await call($, now.plan.title, at >= 0 ? 'Chapter ' + at + ' is ready to taste.' + doubt : left.length > 0 ? 'Done, except what is blocked: ' + left.join('; ') + '. /cook goes on with it.' : 'Served. Everything on the map is done.')
   if (at < 0) {
     active = undefined
     restart()

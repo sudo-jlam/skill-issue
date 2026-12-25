@@ -296,7 +296,7 @@ test('a query that looks like a path, an address or the request itself is not se
   memoryStore(on)
   on('http.fetch', (_, e) => (urls.push(e.url), { value: { status: 200, ok: true, headers: {}, text: '{"skills":[]}' } }))
   await boot($, on)
-  for (const query of ['~/git/dock', 'fix src/auth.ts', 'me@example.com', '/etc/hosts', 'the gap under the bluetooth panel looks off'])
+  for (const query of ['~/git/dock', 'fix src/auth.ts', 'me@example.com', '/etc/hosts', 'the gap under the bluetooth panel looks off', 'nvidia driver 192.168.1.40', 'login intranet.acme.com', 'acme/billing invoices', 'ghp_abcdefghij0123456789'])
     expect(JSON.stringify(await $.tool.call({ tool: 'mcp__skill-issue__search', query }))).toContain('Not sent')
   await $.tool.call({ tool: 'mcp__skill-issue__search', query: 'ui/ux design' })
   expect(urls).toEqual([SEARCH_URL + '?q=ui%2Fux%20design'])

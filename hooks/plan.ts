@@ -53,7 +53,7 @@ export const problems = (plan: Plan) => {
   const steps = plan.chapters.flatMap(c => c.steps)
   return [
     plan.title ? '' : 'no "# title"',
-    /^(~|\/)/.test(plan.meta.folder ?? '') && !plan.meta.folder?.includes('..') ? '' : '"folder:" must start with ~ or /',
+    /^(~|\/|[a-zA-Z]:\/)/.test(plan.meta.folder ?? '') && !plan.meta.folder?.includes('..') ? '' : '"folder:" must start with ~ or /, or C:/ on Windows',
     plan.chapters.length >= 1 && plan.chapters.length <= 6 ? '' : '1 to 6 "### " chapters under "## Chapters", not ' + plan.chapters.length,
     steps.length <= 24 ? '' : '24 steps at most, not ' + steps.length,
     plan.strays > 0 ? plan.strays + ' step(s) stand before the first "### " chapter' : '',
@@ -188,7 +188,7 @@ export const blocked = (plan: Plan) => plan.chapters.flatMap(c => c.steps.filter
 // What the work learned about itself, written where the person reads it
 const FACTS = ['branch', 'start', 'try', 'shot'] as const
 export type Facts = Partial<Record<(typeof FACTS)[number] | 'decision', string>>
-const line = (s: string | undefined) => (s ?? '').replace(/\p{Cc}|\p{Cf}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)
+export const line = (s: string | undefined) => (s ?? '').replace(/\p{Cc}|\p{Cf}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)
 export const factsOf = (input: Facts): Record<string, string> => Object.fromEntries(FACTS.map(k => [k, line(input[k])]).filter(([, v]) => v))
 export const decisions = (text: string) => (text.match(/^## Decisions[ \t]*$([\s\S]*?)(?=^## |$(?![\s\S]))/im)?.[1] ?? '').split('\n').flatMap(l => l.match(/^- (.+)$/)?.[1] ?? [])
 export const noted = (text: string, facts: Record<string, string>, decision?: string) => {

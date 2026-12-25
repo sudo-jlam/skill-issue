@@ -39,7 +39,7 @@ A clear request gets no question, a vague one up to 4. Then you see the full req
 
 1. It asks about what makes the project yours, a few questions at a time, usually 8 to 16 in all: the moment you will use it, what "modern" or "fun" means to you, what comes first, what would disappoint you. "You choose" is a good answer to any of them.
 2. It shows the map: every part of the work, how it will look, what it assumed, what it needs from you (your texts, your photos) and what is left out. Ask for any change in plain words.
-3. You press Start, say yes to the list of checks it will run on your computer, then press Enter. It builds everything in one go. A line above the input box shows one dot per step.
+3. You press Start, say yes to the list of checks it will run on your computer, then press Enter. It builds everything in one go: in auto mode without you, in manual mode Claude Code still asks before each edit (Shift+Tab changes the mode). A line above the input box shows one dot per step.
 4. Before you see the result, a second, fresh Claude opens it and uses it the way you would, and what it finds weak is repaired. A part where a mistake would be costly (money, accounts, your data) also gets one that tries to break it.
 
 You would rather try each part before the next? Press "Stop after each chapter" in place of Start. Closed the window? Type `/cook` alone and it picks up where it stopped.

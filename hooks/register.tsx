@@ -21,6 +21,8 @@ const CRAFT = 'mcp__skill-issue__craft'
 const REMEMBER = 'mcp__skill-issue__remember'
 const MAP = 'skill-issue-map'
 // These change no file of a project
+// What no keyword looks like: a path, an address, a host name, a key
+const PRIVATE = /[@~\\:]|(^|\s)\/|\/\S*[/.]|[^\s/]{5,}\/|\/[^\s/]{5,}|\d+(\.\d+){3}|[\w-]+(\.[\w-]+){2,}|\.(com|org|local|lan|internal|corp|home)\b|\S{25,}|(?=\S*\d)(?=\S*[a-z])\S{20,}/
 const QUIET = /^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch|AskUserQuestion|Skill|TodoWrite|Task(Create|Update|Get|List|Output)|mcp__skill-issue__\w+)$/
 
 // Our Vercel function in backend/: it searches skills.sh and keeps skills that failed no audit.
@@ -295,7 +297,7 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     await submitted($, e)
     if (e.turnId) return next(e)
-    forget()
+    forget(e.origin?.kind === 'task-notification')
     stir()
     // The person typed or said it: a report of a background task is no answer
     if ((e.origin?.kind === 'composer' || e.origin?.kind === 'bridge') && !isFilled()) answered()
@@ -344,7 +346,7 @@ export const register: Register = (on, options) => {
   }).catch(() => ({ result: 'craft failed: go on with your own judgment' }))
   on('tool.call', { tool: REMEMBER }, async ($, e) => ({ result: await remember($, e as unknown as Lesson) })).catch(() => ({ result: 'Not kept: the plugin could not write it.' }))
   // Anything that goes wrong here is no pass, and says what it was
-  on('tool.call', { tool: CHECK }, async ($, e) => ({ result: await check($, e as unknown as Parameters<typeof check>[1]) })).catch((_, __, next) => ({ result: 'NOT RUN: the check tool failed, the step stays open. ' + String((next as unknown as { error?: { message?: string } }).error?.message ?? '').slice(0, 300) }))
+  on('tool.call', { tool: CHECK }, async ($, e, next) => ({ result: await check($, e as unknown as Parameters<typeof check>[1], next.signal) })).catch((_, __, next) => ({ result: 'NOT RUN: the check tool failed, the step stays open. ' + String((next as unknown as { error?: { message?: string } }).error?.message ?? '').slice(0, 300) }))
 
   on('tool.call', { tool: LOAD }, async ($, e) => {
     const { types = [], target = 'claude-code', needs = [] } = e as unknown as { types?: string[]; target?: string; needs?: string[] }
@@ -383,7 +385,7 @@ export const register: Register = (on, options) => {
 
   // What the turn did besides reading decides whether "Here" may take the run out of the conversation.
   on('tool.call', async ($, e, next) => {
-    if (!e.agentId) worked(e.tool)
+    if (!e.agentId) worked(QUIET.test(e.tool), e.tool === 'Bash' ? ((e as unknown as { command?: string }).command ?? '') : undefined)
     const since = stirred()
     const out = await next(e)
     if (e.tool === 'Bash') witness((e as unknown as { command?: string }).command ?? '', out as Parameters<typeof witness>[1], since)
@@ -406,7 +408,7 @@ export const register: Register = (on, options) => {
     const query = String((e as unknown as { query?: string }).query ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 100)
     if (query.length < 2 || options.skill_search === false) return { result: UNAVAILABLE }
     // The privacy page promises it: no request text, path or address leaves the machine
-    if (query.split(' ').length > 6 || /[@~\\:]|(^|\s)\/|\/\S*[/.]/.test(query)) return { result: 'Not sent: use 2 or 3 plain keywords' }
+    if (query.split(' ').length > 6 || PRIVATE.test(query)) return { result: 'Not sent: use 2 or 3 plain keywords' }
     const key = 'search:' + query
     const hit = (await $.store.get(key)) as { at: number; text: string } | undefined
     if (hit && Date.now() - hit.at < DAY) {
@@ -553,7 +555,7 @@ export const register: Register = (on, options) => {
     filling?.cancel()
     await update($, bar, () => null)
     const isRun = running()
-    const reply = ended(isPending() || isWaiting())
+    const reply = ended(isPending())
     if (e.reason === 'answer' && (isPending() || (!isRun && !reply))) {
       const dishReady = await (isPending() || isWaiting() ? served($) : chapterOver($)).catch(() => undefined)
       if (dishReady) await offerCook($, dishReady).catch(() => {})

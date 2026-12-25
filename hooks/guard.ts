@@ -4,7 +4,7 @@ import { inside } from './lib'
 
 // Tests that passed stay as strict as they were: new cases are free, anything weaker waits for the user's yes
 
-const GENERATED = /(^|\/)(__pycache__|node_modules|\.pytest_cache|dist|build|coverage)\/|\.(pyc|snap|log|png)$/
+const GENERATED = /(^|\/)(__pycache__|node_modules|\.pytest_cache|dist|build|coverage|test-results|playwright-report|blob-report|\.vitest)\/|\.(pyc|snap|log|png)$/
 // What decides which tests run, and how
 const isSetup = (file: string) => /(^|\/)(conftest\.py|pytest\.ini|tox\.ini|pyproject\.toml|setup\.cfg|\.mocharc\.\w+|(jest|vitest|playwright|cypress|karma)\.config\.\w+)$/.test(file)
 export const isTest = (file: string) => !GENERATED.test(file) && (isSetup(file) || /(^|\/)package\.json$/.test(file) || /(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)/i.test(file) || /[a-z0-9](Tests?|Spec)\.\w+$/.test(file) || /(^|\/)(Makefile|(smoke|e2e)[\w-]*\.\w+)$|\.cy\.\w+$/.test(file))

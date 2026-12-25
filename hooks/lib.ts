@@ -6,9 +6,10 @@ export const slug = (name: string) => name.toLowerCase().normalize('NFD').replac
 export const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
 export const shellPath = (p: string) => (p === '~' ? '"$HOME"' : p.startsWith('~/') ? '"$HOME"' + quote(p.slice(1)) : quote(p))
 
-// A path from the folder, '' for the folder itself, undefined outside it. Windows writes the same place in two ways
+// A path from the folder, '' for the folder itself, undefined outside it. Windows writes the same place in three ways
+// (C:\, C:/ and Git Bash's /c/), and some Linux systems keep /home in /var
 export const inside = (folder: string, path: string) => {
-  const plain = (p: string) => p.replaceAll('\\', '/').replace(/(?<=.)\/+$/, '').replace(/^[A-Z](?=:\/)/, c => c.toLowerCase())
+  const plain = (p: string) => p.replaceAll('\\', '/').replace(/(?<=.)\/+$/, '').replace(/^\/([a-zA-Z])(?=\/|$)/, '$1:').replace(/^[A-Z](?=:)/, c => c.toLowerCase()).replace(/^\/var\/home\//, '/home/')
   const [root, file] = [plain(folder), plain(path)]
   return file === root ? '' : file.startsWith(root + '/') ? file.slice(root.length + 1) : undefined
 }

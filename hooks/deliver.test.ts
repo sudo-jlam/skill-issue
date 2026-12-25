@@ -158,7 +158,11 @@ test('Here leaves the conversation alone when the turn held other work or anothe
   const cases = [
     () => $.tool.call({ tool: 'Edit', file_path: '/a', old_string: 'a', new_string: 'b' } as any),
     () => $.prompt.submit({ text: 'and this', wait: false, origin: { kind: 'composer' }, turnId: 'u' } as any),
-    async () => void (w.rows = [{ role: 'user', text: 'compacted' }, { role: 'assistant', text: 'summary' }]),
+    // Compacted: as many rows as before or more, and none of them the ones counted
+    async () => void (w.rows = [{ role: 'user', text: 'compacted', toolUses: [], handle: 'c1' }, { role: 'assistant', text: 'summary', toolUses: [], handle: 'c2' }] as any),
+    () => $.tool.call({ tool: 'Agent', description: 'x', prompt: 'x' } as any),
+    () => $.tool.call({ tool: 'Bash', command: 'cd app && npm run migrate' } as any),
+    () => $.tool.call({ tool: 'Bash', command: 'cat a.txt > b.txt' } as any),
   ]
   for (const during of cases) {
     w.rows = OLD
@@ -167,8 +171,15 @@ test('Here leaves the conversation alone when the turn held other work or anothe
     await tap(ui, w, 'here')
     await ui.unmount()
   }
-  expect(w.filled.length).toBe(3)
+  expect(w.filled.length).toBe(6)
   expect(w.loaded).toEqual([])
+  // Looking around is no work
+  w.rows = OLD
+  await run($, w, { during: (() => $.tool.call({ tool: 'Bash', command: 'cd ~/app && git status --short; ls -la | head -20 2>/dev/null' } as any)) as any })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await tap(ui, w, 'here')
+  await ui.unmount()
+  expect(w.loaded).toEqual([{ id: 's', messages: OLD }])
 })
 
 test('New session opens a terminal, or a tab in herdr', async ($, on) => {

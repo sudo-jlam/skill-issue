@@ -136,8 +136,11 @@ export async function submitted($: EngineInterface, e: PromptSubmitInput) {
     before = carried = undefined
     return
   }
-  // The report of a background task is not the person turning to something else
-  if (e.origin?.kind === 'task-notification') return
+  // The report of a background task is not the person turning to something else: the buttons stay. Its rows stay too
+  if (e.origin?.kind === 'task-notification') {
+    before = carried = undefined
+    return
+  }
   await update($, ready, () => null)
   isOurs = false
   answer = ''
@@ -163,9 +166,15 @@ export function started(request: string) {
   if (!isImprove) isAppNamed = /chat ?gpt|openai|\bgpt|codex|gemini|claude\.ai|\bapi\b/i.test(request)
 }
 
-// The turn did work besides /prompt's own reading: taking the run out would take that work with it.
-export function worked(tool: string) {
-  if (/^(Edit|Write|NotebookEdit|Agent|mcp__(?!skill-issue__).*)$/.test(tool) || (!isOurs && /^(Bash|REPL)$/.test(tool))) before = carried = undefined
+// Commands that only look around, each part of a line. Anything not known here is work
+const LOOKS = /^(cd|ls|cat|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort|uniq|tree|du|jq|cut|sed -n|find(?!.*\s-(delete|exec|ok|fprint))|git (status|log|diff|show|rev-parse|ls-files)|claude (plugin list|--version))\b/
+const looks = (command: string) => {
+  const line = command.replace(/\d?>&\d|&?\d?>\s*\/dev\/null/g, ' ')
+  return !/[>`]|\$\(/.test(line) && line.split(/&&|\|\||[;|\n]/).every(part => !part.trim() || LOOKS.test(part.trim()))
+}
+// The turn did more than read: taking the run out would take that work with it
+export function worked(isQuiet: boolean, command?: string) {
+  if (!isQuiet && !(command !== undefined && looks(command))) before = carried = undefined
 }
 
 export function stepped(text: string) {
@@ -175,11 +184,12 @@ export function stepped(text: string) {
   if (all.length > 0 && (isOurs || (isFollowing && (runLine(text, all) || (!wasCode && /^\s*(`{3}|~{3})/.test(text)))))) answer = text
 }
 
-// hasPlan: a plan of /cook is on offer, so the talk is still about it
+// hasPlan: this turn drew a plan of /cook. A turn about something else is no part of the run, and the run is not cut
+// around it: from then on everything stays
 export function ended(hasPlan = false) {
   boost = undefined
   isAfter = isOurs || (isFollowing && (answer !== '' || hasPlan))
-  if (isFollowing && (answer || hasPlan)) before = carried
+  if (!isOurs) before = isAfter ? carried : undefined
   isOurs = false
   isFollowing = false
   return isAfter ? answer : ''
@@ -261,7 +271,15 @@ async function clearRun($: EngineInterface) {
   if (!done.skip) $.ui.toast('The work of /prompt was taken out of this conversation')
 }
 
+// Something half written stays in the box: a click must not replace it
+async function isWriting($: EngineInterface) {
+  const draft = await $.prompt.read().then(b => b.text, () => '')
+  if (draft.trim()) $.ui.toast('Your message is still in the box: send it or clear it, then press again')
+  return draft.trim() !== ''
+}
+
 async function here($: EngineInterface, r: Ready, press: Press) {
+  if (await isWriting($)) return
   if (!(await savePlan($, r))) return
   // Between two chapters the person may have said what they want next
   if (!r.cook?.isStarted) await clearRun($)
@@ -346,6 +364,7 @@ function cookButtons($: EngineInterface, r: Ready) {
   const isBig = (r.cook?.chapters ?? 0) >= 4 && !!r.cook?.isStarted
   const canRunHere = !r.isElsewhere && !isBig
   const go = async (press: Press, how: { stops?: 'none' | 'chapter'; isNew?: boolean }) => {
+    if (canRunHere && !how.isNew && (await isWriting($))) return
     const wanted = await approve($, r, how.stops)
     if (!wanted) return
     if (canRunHere && !how.isNew) {
@@ -355,7 +374,7 @@ function cookButtons($: EngineInterface, r: Ready) {
       await leave($)
     }
   }
-  return digits($, [
+  return digits($, r, [
     { key: 'here', label: r.cook?.isStarted ? 'Continue' : 'Start', run: press => go(press, {}) },
     ...(canRunHere ? [{ key: 'launch', label: 'New session', run: (press: Press) => go(press, { isNew: true }) }] : []),
     ...(r.cook?.hasMore ? [r.cook.hasStops ? { key: 'full', label: 'No stops', run: (press: Press) => go(press, { stops: 'none' }) } : { key: 'parts', label: 'Stop after each chapter', run: (press: Press) => go(press, { stops: 'chapter' }) }] : []),
@@ -364,12 +383,21 @@ function cookButtons($: EngineInterface, r: Ready) {
 
 type Choice = { key: string; label: string; run: (press: Press) => Promise<unknown> }
 // Each button by its place in the row. A digit that starts a sentence is caught by isTyping
-function digits($: EngineInterface, all: Choice[]) {
+let pressed = ''
+function digits($: EngineInterface, r: Ready, all: Choice[]) {
   return all.map((b, i) => ({
     ...b,
     hotkey: String(i + 1) as string | undefined,
     run: async (press: Press) => {
-      if (!(await isTyping($, i + 1))) await b.run(press)
+      if (await isTyping($, i + 1)) return
+      // A double click: the question of the first one is open, or it did its work and the button is gone
+      if (pressed === r.path) return
+      pressed = r.path
+      try {
+        if ((await read($, ready))?.path === r.path) await b.run(press)
+      } finally {
+        pressed = ''
+      }
     },
   }))
 }
@@ -383,7 +411,7 @@ export function buttons($: EngineInterface, r: Ready) {
   // A lesson or a letter with no app named: the Claude already open can write it
   const isFirst = !r.folder && r.isAppNamed === false
   return [
-    ...digits($, [
+    ...digits($, r, [
       ...((r.folder && canRunHere) || isFirst ? [inPlace] : []),
       { key: 'copy', label: 'Copy', run: async press => { if (await savePlan($, r)) await copy($, r.text, press, 'Copied') } },
       { key: 'improve', label: 'Improve', run: () => improve($) },
