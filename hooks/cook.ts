@@ -132,8 +132,9 @@ async function drafts($: EngineInterface) {
   return ((await $.store.get('drafts').catch(() => undefined)) as Draft[] | undefined) ?? []
 }
 // Started, and on the disk: no draft any more
-export async function begun($: EngineInterface, path: string) {
+export async function begun($: EngineInterface, path: string, isNew = false) {
   waiting = undefined
+  if (!isNew) return
   await $.store.set('drafts', (await drafts($)).filter(d => d.path !== path)).catch(() => undefined)
 }
 
@@ -185,7 +186,7 @@ export async function approve($: EngineInterface, r: Ready, stops?: 'none' | 'ch
   for (const k of list.slice(19)) await $.store.delete('cook:' + k.path).catch(() => undefined)
   answers = 0
   if (active?.path === path) active = { ...active, chapter: Math.max(0, current(recorded(plan, book))), isPaused: false }
-  const next = await readyFor($, path, boxes(wanted, recorded(plan, book)))
+  const next = await readyFor($, path, boxes(wanted, recorded(plan, book)), r.cook?.isNew)
   await $.fs.write(r.path, next.text + '\n')
   return { ...next, path: r.path, isElsewhere: r.isElsewhere }
 }
@@ -209,7 +210,8 @@ export async function resume($: EngineInterface, request: string) {
   const found = await unfinished($)
   const plain = (name: string) => name.normalize('NFC').toLowerCase().trim()
   const kepts = await Promise.all((await drafts($)).map(async d => ({ k: d as Kept, text: d.text, plan: recorded(parsePlan(d.text), await bookOf($, d.path)), isNew: true })))
-  const one: { k: Kept; text: string; plan: Plan; isNew?: boolean } | undefined = request ? [...kepts, ...found].find(f => plain(f.k.name) === plain(request)) : (kepts.find(d => d.k.path === (waiting ?? pending)?.path) ?? (await here($, found)) ?? found[0] ?? kepts[0])
+  const named: { k: Kept; text: string; plan: Plan; isNew?: boolean }[] = [...kepts, ...found].filter(f => plain(f.k.name) === plain(request))
+  const one: { k: Kept; text: string; plan: Plan; isNew?: boolean } | undefined = request ? (named.find(f => f.k.path !== waiting?.path || !!f.isNew !== waiting.isNew) ?? named[0]) : (kepts.find(d => d.k.path === (waiting ?? pending)?.path) ?? (await here($, found)) ?? found[0] ?? kepts[0])
   if (!one) return ''
   latest = one.k.path
   waiting = undefined
@@ -226,7 +228,7 @@ export async function resume($: EngineInterface, request: string) {
     'Opens with: ' + (start || 'not known'),
     'To try: ' + (attempt || 'not known'),
     'Needed from the user: ' + (one.plan.needs.join('; ') || 'nothing'),
-    'Other unfinished projects: ' + ([...new Set([...found, ...kepts].filter(f => f.k.path !== one.k.path).map(f => f.k.name))].join('; ') || 'none'),
+    'Other unfinished projects: ' + ([...new Set([...found, ...kepts].filter(f => f.text !== one.text).map(f => f.k.name))].join('; ') || 'none'),
   ].join('\n')
 }
 
@@ -374,6 +376,10 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
   const commit = await head($, folder)
   const seen: { isAgreed: boolean; stop?: string; agreed?: string[] } = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) }), decided({ text: now.text, book })) : { isAgreed: false }
   if (seen.stop) return seen.stop
+  if (seen.agreed) {
+    book.settled = [...(book.settled ?? []), ...decided({ text: now.text, book }).filter(d => seen.agreed?.some(f => d.startsWith(f + ':')))]
+    await $.store.set('cook:' + path, book)
+  }
   // Four steps proved by one command run it once
   const ran = new Map<string, Ran>()
   const toRun: string[] = []
@@ -438,7 +444,6 @@ async function checkNow($: EngineInterface, input: Call, signal?: AbortSignal) {
   // The checks took minutes: what was written meanwhile stays, and only these steps change
   const late = await bookOf($, path)
   Object.assign(late.results, results)
-  if (seen.agreed) late.settled = [...(late.settled ?? []), ...decided({ text: now.text, book: late }).filter(d => seen.agreed?.some(f => d.startsWith(f + ':')))]
   if (isAll && wanted.every(n => results[n.key]?.mark === 'x')) late.allAt = await $.clock.now()
   await $.store.set('cook:' + path, late)
   const text = (await open($, path))?.text ?? now.text

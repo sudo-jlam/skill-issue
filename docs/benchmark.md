@@ -31,7 +31,7 @@ There are two sets of four requests: a site, an app, a game and a feature in an 
 
 **For the website it met no more wishes than the free sentence**, whose session asked 10 questions there. It looked better in all 3 pairs, for 14 times the price. If the four requests are drawn again too, the difference is 4 to 28 points: four requests say that it helps, not by how much on yours.
 
-One sentence of `/cook` changed after this measurement: the text under the map now says that you need your phone to try a result made for it. Nothing about how it asks or builds.
+Changed after this measurement, and not measured again: the text under the map says that you need your phone to try a result made for it, and three repairs of how a changed plan is kept and how a test already accepted is guarded. Nothing about what it asks or how it builds.
 
 ### First set: 0.10.0, a few hours before
 

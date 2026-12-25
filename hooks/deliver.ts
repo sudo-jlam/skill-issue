@@ -256,7 +256,7 @@ async function savePlan($: EngineInterface, r: Ready) {
     }
     if (!isThere) await $.fs.write(path, text)
     written = { path, text }
-    if (r.cook) await begun($, r.plan.path)
+    if (r.cook) await begun($, r.plan.path, r.cook.isNew)
     return true
   } catch {
     $.ui.toast('The plan could not be written to ' + r.plan.path + ': nothing was started')
