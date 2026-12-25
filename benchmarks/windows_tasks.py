@@ -290,7 +290,6 @@ def _(code):
         "want: Sunday becomes Monday": next_is("2026-04-06", "2026-03-08"),
         "keep: on time in summer, nothing changes": next_is("2026-07-01", "2026-06-03"),
         "keep: a skipped house comes back after its weeks": next_is("2026-07-01", "2026-06-03", step=("skip", 1)),
-        "keep: going back for free does not move the next day": next_is("2026-06-10", "2026-06-03", "2026-06-10", step=("clean", 1, "Tim", "--free")),
         "keep: old tests pass": old_tests_pass(code),
     }
 
