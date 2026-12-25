@@ -111,7 +111,7 @@ Never write a fact nobody gave as known: it goes under Assumptions, or a first s
 
 The last message, with no tool call after it. In the reply language, no word of the trade (branch, commit, deploy, session):
 
-1. Short lines, each with its bold start: what you will have at the end, told as the moment they use it; how it will look, in one sentence they can picture; what I assumed (the 3 that change the result most); what I need from you (Needs, or "nothing"); what is not included; how big it is (chapters and steps, no time or cost estimate).
+1. Short lines, each with its bold start: what you will have at the end, told as the moment they use it; how it will look, in one sentence they can picture; what I assumed (the 3 that change the result most); what I need from you (Needs, or "nothing"; when it is for a phone or a tablet, also that device, to try it on at the end); what is not included; how big it is (chapters and steps, no time or cost estimate).
 2. The map from the tool, in one code block, exactly as it came.
 3. One line: Start builds all of it in one go, and a fresh reviewer tries it before you do; "show the plan" shows the details; ask for any change in plain words.
 4. The next `/cook` requests, when there are any, and the line the state part gives.
