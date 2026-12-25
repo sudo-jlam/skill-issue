@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Dish, Ready } from '../types'
 import { agrees, guard, head, isTest, loose, restart, review } from './guard'
 import { absolute, inside, shellPath, slug } from './lib'
-import { blocked, boxes, current, factsOf, gaps, goal, isOver, nextStep, noted, numbered, parsePlan, problems, reopened, tree } from './plan'
+import { blocked, boxes, current, decisions, factsOf, gaps, goal, isOver, nextStep, noted, numbered, parsePlan, problems, reopened, tree } from './plan'
 import type { Facts, Plan, Step } from './plan'
 
 const dish = atom({ plugin: 'skill-issue', key: 'dish' } as const, null as Dish | null)
@@ -267,7 +267,7 @@ export async function protect($: EngineInterface, input: unknown) {
   const folder = now && (await absolute($, now.plan.meta.folder ?? '~'))
   // The plan itself may be the file to write back
   if (active && !now && isTest(((input as { file_path?: string }).file_path ?? '').replaceAll('\\', '/'))) return 'What was approved could not be read: ask the user before changing a test.'
-  return folder ? guard($, folder, commitsOf(now.book), input) : undefined
+  return folder ? guard($, folder, commitsOf(now.book), input, isStopping(now.plan) ? undefined : decisions(now.text)) : undefined
 }
 
 type Ran = { isGreen: boolean; isDenied: boolean; text: string }
@@ -345,7 +345,7 @@ async function checkNow($: EngineInterface, input: Call) {
   const out: string[] = []
   const folder = (await absolute($, now.plan.meta.folder ?? '~')) ?? ''
   const commit = await head($, folder)
-  const seen = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) })) : { isAgreed: false }
+  const seen = isAll && wanted.length > 0 ? await review($, folder, commitsOf({ ...book, results: Object.fromEntries(wanted.flatMap(n => (book.results[n.key] ? [[n.key, book.results[n.key] as Result]] : []))) }), decisions(now.text)) : { isAgreed: false }
   if (seen.stop) return seen.stop
   // Four steps proved by one command run it once
   const ran = new Map<string, Ran>()

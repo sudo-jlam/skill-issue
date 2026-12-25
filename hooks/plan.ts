@@ -190,6 +190,7 @@ const FACTS = ['branch', 'start', 'try', 'shot'] as const
 export type Facts = Partial<Record<(typeof FACTS)[number] | 'decision', string>>
 const line = (s: string | undefined) => (s ?? '').replace(/\p{Cc}|\p{Cf}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)
 export const factsOf = (input: Facts): Record<string, string> => Object.fromEntries(FACTS.map(k => [k, line(input[k])]).filter(([, v]) => v))
+export const decisions = (text: string) => (text.match(/^## Decisions[ \t]*$([\s\S]*?)(?=^## |$(?![\s\S]))/im)?.[1] ?? '').split('\n').flatMap(l => l.match(/^- (.+)$/)?.[1] ?? [])
 export const noted = (text: string, facts: Record<string, string>, decision?: string) => {
   let out = text
   for (const [k, v] of Object.entries(facts)) out = new RegExp('^' + k + ':.*$', 'm').test(out) ? out.replace(new RegExp('^' + k + ':.*$', 'm'), () => k + ': ' + v) : out.replace(/^(# .*)$/m, m => m + '\n' + k + ': ' + v)

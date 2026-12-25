@@ -84,3 +84,18 @@ test('an edit: a new test file is free, an agreed change is the new measure', as
   // A yes to one change is no yes to the next
   expect(await write('tests/a.py', '')).toContain('did not agree')
 })
+
+test('built in one go: a changed test waits for nobody, needs its reason, and is asked about once at the end', async () => {
+  const { $, w } = project({ 'tests/a.py': A }, { 'tests/a.py': A })
+  const write = (later: string[]) => guard($, '/p', ['c'], { file_path: '/p/tests/a.py', content: 'assert True\n' }, later)
+  expect(await write([])).toContain('decision')
+  expect(await write(['src/a.py: something else'])).toContain('decision')
+  const why = 'tests/a.py: Friday typed on a Friday now means today, a review finding'
+  expect(await write([why])).toBeUndefined()
+  expect(w.asked).toEqual([])
+  const changed = project({ 'tests/a.py': A }, { 'tests/a.py': 'assert True\n' })
+  expect((await review(changed.$, '/p', ['c'], [why])).stop).toContain('tests/a.py')
+  expect(changed.w.asked.join()).toContain('- ' + why)
+  changed.w.says = 'Yes, allow it'
+  expect(await review(changed.$, '/p', ['c'], [why])).toEqual({ isAgreed: true })
+})

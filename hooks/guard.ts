@@ -105,8 +105,9 @@ export async function agrees($: EngineInterface, question: string, no = 'No, kee
   }
 }
 
-// Before Claude edits a file: a test that was there when a step passed needs the user's yes
-export async function guard($: EngineInterface, folder: string, commits: string[], input: unknown): Promise<string | undefined> {
+// Before Claude edits a file: a test that was there when a step passed needs the user's yes. later: the work is built in
+// one go with nobody watching. Then the edit needs its reason among these decisions, and `review` asks at the end
+export async function guard($: EngineInterface, folder: string, commits: string[], input: unknown, later?: string[]): Promise<string | undefined> {
   const file = (input as { file_path?: string }).file_path ?? ''
   const path = inside(folder, file)
   if (!path || !isTest(path)) return undefined
@@ -118,6 +119,10 @@ export async function guard($: EngineInterface, folder: string, commits: string[
     // Nothing to compare with is a reason to ask, not to let it through
     const was = (await hasCommit($, folder, commit)) ? await textAt($, folder, commit, path) : { exitCode: 0, stdout: before }
     if (was?.exitCode !== 0 || !weakens(path, allowed.get(path) ?? was.stdout, after)) continue
+    if (later) {
+      if (later.some(d => d.startsWith(path + ':'))) return undefined
+      return 'Not changed: ' + path + ' already passed. When the code is wrong, repair the code; new cases are free. When the test itself goes against the plan or a review finding, call the check tool with only `decision`, "' + path + ': what changes and why", then edit it again. The user is asked about it at the end.'
+    }
     if (await agrees($, 'Claude wants to change a test that already passed: ' + path + '. Allow it?')) {
       allowed.set(path, after)
       return undefined
@@ -163,7 +168,7 @@ async function changedTests($: EngineInterface, folder: string, commit: string) 
 }
 
 // Before the passed checks run again. The answer: none changed, the user agreed, or why the work stops
-export async function review($: EngineInterface, folder: string, commits: string[]): Promise<{ isAgreed: boolean; stop?: string }> {
+export async function review($: EngineInterface, folder: string, commits: string[], why: string[] = []): Promise<{ isAgreed: boolean; stop?: string }> {
   const found = await Promise.all(commits.map(c => changedTests($, folder, c)))
   const open = [...new Set(found.flatMap(f => f ?? []))]
   if (found.includes(undefined)) {
@@ -172,7 +177,7 @@ export async function review($: EngineInterface, folder: string, commits: string
   }
   // A change agreed to in this session becomes what the next one compares with
   if (open.length === 0) return { isAgreed: allowed.size > 0 }
-  if (!(await agrees($, 'These tests changed after they had passed: ' + open.slice(0, 8).join(', ') + '. Keep the changes?')))
+  if (!(await agrees($, 'These tests changed after they had passed. Keep the changes?\n' + open.slice(0, 8).map(f => '- ' + (why.find(d => d.startsWith(f + ':')) ?? f)).join('\n'))))
     return { isAgreed: false, stop: 'STOPPED: the user did not agree to these changed tests: ' + open.slice(0, 20).join(', ') + '. Put them back as they were when they passed (git), repair the code, then call "all" again.' }
   for (const f of open) allowed.set(f, await $.fs.read(folder + '/' + f).catch(() => ''))
   return { isAgreed: true }

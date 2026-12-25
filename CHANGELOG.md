@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `/cook` alone comes back to the unfinished project of the folder: its map, its last screenshot and the next small step.
 - A line above the input box follows the work, one joined dot per step. Its Map button opens the whole project, in columns or as a tree.
 - Property tests for rules that must always hold, such as money that adds up: hundreds of made-up cases next to a few examples. `/prompt` asks for them too.
-- A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again at the end of the chapter. Nobody there means no.
+- A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again at the end of the chapter. Nobody there means no. Built in one go, it writes down why, goes on, and asks you once at the end.
 - A notification and a short sound when a chapter is ready or `/cook` needs you.
 - `/cook` as a whole, compared with a plain request: BENCHMARK-TO-FILL
 - Start shows the folder and every command it will let run, and asks. A plan changed later shows what is new.

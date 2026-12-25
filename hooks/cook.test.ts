@@ -524,6 +524,26 @@ test('the prompt a button filled in is no answer to a step', async ($, on) => {
   expect(await check($, { step: '2.1', note: 'version B' })).toContain('NOT YET')
 })
 
+test('in one go nobody is asked in the middle: a changed test needs a decision that says why', async ($, on) => {
+  const w = world(on)
+  await type($)
+  await cook($, 'a habit tracker')
+  await plan($, PLAN.replace('stops: chapter', 'stops: none'))
+  await over($)
+  await press($, 'here')
+  await type($, 'the goal')
+  const file = '/home/me/habits/tests/test_add.py'
+  w.files.set(file, 'assert add(1) == 1\n')
+  await $.tool.call({ tool: 'Read', file_path: FILE })
+  await check($, { step: '1.1' })
+  const asked = w.asked.length
+  const write = () => $.tool.call({ tool: 'Write', file_path: file, content: 'assert add(1) == 3\n' })
+  expect((await write()).deny).toContain('decision')
+  await check($, { decision: 'tests/test_add.py: a day counts from 3 am, the reviewer found it' } as any)
+  expect((await write()).deny).toBeUndefined()
+  expect(w.asked.length).toBe(asked)
+})
+
 test('stops between chapters are a choice', async ($, on) => {
   const w = world(on)
   await type($)

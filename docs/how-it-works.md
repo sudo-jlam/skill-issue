@@ -59,7 +59,7 @@ Start shows you the folder and every command the checks will run, and asks. When
 
 A step that waits for something of yours, such as a key, is blocked, not finished: `/cook` finds it again and goes on with it. In a project with stops, from 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
 
-What it does not do: a check can still be too weak and pass, so try the result. New cases can be added to a test that already passed; changing, removing or skipping what is in it needs your yes. That covers files whose name or folder says test or spec and the files that set up the tests, once they are committed in a git project. The rules "ask before you publish, pay or delete" are instructions to Claude, not a lock: keep real keys out of the project. An audit writes a report and changes nothing; the fixes are the next `/cook`.
+What it does not do: a check can still be too weak and pass, so try the result. New cases can be added to a test that already passed; changing, removing or skipping what is in it needs your yes. In a project built in one go you are asked once, at the end, with the reason for each change, so that nothing waits for you in the middle. That covers files whose name or folder says test or spec and the files that set up the tests, once they are committed in a git project. The rules "ask before you publish, pay or delete" are instructions to Claude, not a lock: keep real keys out of the project. An audit writes a report and changes nothing; the fixes are the next `/cook`.
 
 The plan is a plain file in `~/.claude/plans/`.
 

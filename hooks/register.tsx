@@ -449,7 +449,7 @@ export const register: Register = (on, options) => {
             ))}
           </Box>
           <Box columnGap={2}>
-            <Text dimColor>{now ? now.name + ': ' + cooking.next : 'Finished'}</Text>
+            <Text dimColor>{now ? now.name + ': ' + cooking.next : e.props.isWorking ? 'All steps done, now tried and polished' : 'Finished'}</Text>
             <Button key="map" plain label="Map" onPress={async () => { await $.ui.open({ id: MAP, title: 'Map', placement: 'full', closeOnEscape: true }) }} />
           </Box>
         </Box>
