@@ -8,11 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `/cook <a big thing>` (short for `/skill-issue:cook`): a game, a website, an app or a big feature from one sentence, built in one go. It asks what makes the project yours in rounds of up to 4 questions (the moment of use, what "modern" or "fun" means to you, the rules and their exceptions, what would disappoint you), decides the look in full, and shows the map of the whole work, still empty, with a Start button. Audits and migrations work too.
+- `/cook <a big thing>` (short for `/skill-issue:cook`): a game, a website, an app or a big feature from one sentence, built in one go. It asks what makes the project yours in rounds of up to 4 questions (the moment of use, what "modern" or "fun" means to you, the rules and their exceptions; the last round is always what would disappoint you and what it forgot to ask), decides the look in full, and shows the map of the whole work, still empty, with a Start button. Audits and migrations work too.
 - Before you see the result, a new Claude opens it at phone and desktop width, uses it and lists what a demanding customer would send back. That is repaired, then another new Claude looks again.
 - The plugin runs the check of each step itself, the one you approved with Start. A step is ticked only when its command passed; what was only looked at or chosen has its own mark, and a box ticked by Claude alone counts for nothing. At the end of a chapter every passed check runs again.
 - Start goes to the end. "Stop after each chapter" gives you something to try and a Continue button each time.
-- `/cook` alone comes back to the unfinished project of the folder: its map, its last screenshot and the next small step.
+- `/cook` alone comes back to the unfinished project of the folder: its map, its last screenshot and the next small step. A plan you never started is found too.
 - A line above the input box follows the work, one joined dot per step. Its Map button opens the whole project, in columns or as a tree.
 - Property tests for rules that must always hold, such as money that adds up: hundreds of made-up cases next to a few examples. `/prompt` asks for them too.
 - A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again at the end of the chapter. Nobody there means no. Built in one go, it writes down why, goes on, and asks you once at the end.

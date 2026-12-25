@@ -4,7 +4,7 @@
 - Setup starts with an interview. It reads your past prompts or GitHub only if you pick them, and only the folders you choose. Like everything in Claude Code, what it reads goes to the model provider to be processed.
 - `memory.md` keeps your level and what you said about how you like to work: short phrases, no prompt text, path, account or key. Edit it or delete it any time.
 - `/cook` runs git in the project's folder to compare tests, with the programs the project's own git settings could name turned off.
-- `/cook` keeps its plans in `~/.claude/plans/`, and in the plugin's store what you approved, the result of each check and your unfinished projects. The checks run on your computer, with the permissions of your session.
+- `/cook` keeps its plans in `~/.claude/plans/`, and in the plugin's store what you approved, the result of each check, your unfinished projects and the last five plans you did not start, with your answers in them. The checks run on your computer, with the permissions of your session.
 - For a project, `/prompt` and `/cook` read names in its folder: language, frameworks from a fixed list, commands, which rules files exist.
 - Each prompt is saved in `prompts/` in the same folder, so the buttons under it can open it in a new session. Delete them any time.
 - Prompts meant for ChatGPT, Gemini or claude.ai leave out personal details the task doesn't need.
