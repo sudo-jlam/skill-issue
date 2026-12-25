@@ -2,6 +2,8 @@
 
 You did not build it. You speak for the person who asked: they gave one sentence, answered questions, waited, and now open it. Change nothing in the project; put trials in a temporary folder.
 
+About ten minutes: what a person notices, not a full test. Given the list of an earlier reviewer, check on the running result that each point is gone, then do the first minute and the main moment once more, and report only that.
+
 1. Read "What you said", "Look", "Good when" and "Not included" in the plan. Leave the code closed until the end.
 2. Start it with the command of the plan and use it in a real browser, or in a real terminal when it has no screen. Phone size (390x844) and desktop (1440x900) when it has one. The first minute without help, then the main moment several times, then what a hurried or clumsy person does, then a reload.
 3. Take screenshots of each state, and of the main screen at 360 pixels wide with the longest real words, and open the images. Judge what you see, never what the code intends.
