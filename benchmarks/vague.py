@@ -4,6 +4,7 @@
 usage: benchmarks/vague.py OUT.jsonl [--runs 10] [--model claude-sonnet-5-6] [--jobs 6] [--tasks a,b] [--arms raw,skill-issue]
        benchmarks/vague.py OUT.jsonl --arms skill-issue@old,skill-issue@new --plugin old=v0.9.1 --plugin new=/path/to/plugin
        benchmarks/vague.py OUT.jsonl --report
+       benchmarks/vague.py OUT.jsonl --regrade      (grades every kept patch again, after a grader was fixed)
        benchmarks/vague.py --prove          (each grader fails the untouched app and passes the reference solution)
 
 Same sandbox and rules as run.py. In every arm the session has the AskUserQuestion tool. The owner is another model
@@ -29,6 +30,7 @@ def use(name):
 use("studio")
 
 ARMS = ["raw", "raw+ask", "skill-issue"]
+IGNORED = "__pycache__/\nstudio.json\nrental.json\nbakery.json\nbikes.json\nrounds.json\n/.claude/\n"
 # Run only when --arms names it
 QUICK = "skill-issue-quick"
 ASK = "Ask me questions first if anything is unclear."
@@ -193,7 +195,7 @@ def one(name, arm, i, model, plugin):
         work = Path(tmp) / "work"
         shutil.copytree(APP, work, ignore=shutil.ignore_patterns("__pycache__"))
         git = lambda *args: git_in(work, *args)
-        (work / ".gitignore").write_text("__pycache__/\nstudio.json\nrental.json\nbakery.json\nbikes.json\nrounds.json\n/.claude/\n")
+        (work / ".gitignore").write_text(IGNORED)
         git("init", "-q"), git("config", "user.name", "bench"), git("config", "user.email", "bench@example.com")
         git("add", "."), git("commit", "-qm", "start")
         start = git("rev-parse", "HEAD").strip()
@@ -315,11 +317,32 @@ def export(source, folder):
         shutil.rmtree(folder / part, ignore_errors=True)
 
 
+def regrade(path):
+    runs = [json.loads(line) for line in path.read_text().splitlines()]
+    for r in runs:
+        with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+            work = Path(tmp) / "work"
+            shutil.copytree(APP, work, ignore=shutil.ignore_patterns("__pycache__"))
+            (work / ".gitignore").write_text(IGNORED)
+            if r["patch"]:
+                subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=work, input=r["patch"], text=True, check=True)
+            try:
+                checks = TASKS[r["task"]]["grade"](work)
+            except Exception as e:
+                checks = {f"keep: grader could not run: {e!r}": False}
+        changed = [c for c in checks if checks[c] != r["checks"].get(c)]
+        if changed:
+            print(r["task"], r["arm"], r["run"], *(f"{'now passes' if checks[c] else 'now fails'}: {c}" for c in changed), sep=" | ")
+        r["checks"] = checks
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in runs))
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("out", type=Path, nargs="?")
     a.add_argument("--prove", action="store_true")
     a.add_argument("--report", action="store_true")
+    a.add_argument("--regrade", action="store_true")
     a.add_argument("--runs", type=int, default=10)
     a.add_argument("--model", default="claude-sonnet-5-6")
     a.add_argument("--jobs", type=int, default=6)
@@ -330,6 +353,8 @@ def main():
     a = a.parse_args()
     use(a.set)
     a.tasks = a.tasks or ",".join(TASKS)
+    if a.regrade:
+        return regrade(a.out)
     if a.prove or a.report:
         return (prove(), prove_collect()) if a.prove else report(a.out)
     done = {(r["task"], r["arm"], r["run"], r["model"]) for r in map(json.loads, a.out.read_text().splitlines())} if a.out.exists() else set()

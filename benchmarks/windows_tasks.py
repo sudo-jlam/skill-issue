@@ -64,11 +64,11 @@ class Book:
     def data(self):
         return json.loads(self.db.read_text())
 
-    def add(self, name, price="20.00", village="Alton", phone=None, every=4, first="2026-03-02", since="2023-05-08"):
+    def add(self, name, price="20.00", village="Alton", phone=None, every=4, first="2026-03-02", since="2023-05-08", address=None):
         """A customer from before the change. Returns the number."""
         now, self.now = self.now, since + "T09:00"
         number = len(self.data()["customers"]) + 1 if self.db.exists() else 1
-        self.old("customer", "add", name, f"{number} Mill Lane", village, phone or f"061100000{number}", price, "--every", every, "--first", first)
+        self.old("customer", "add", name, address or f"{number} Mill Lane", village, phone or f"061100000{number}", price, "--every", every, "--first", first)
         self.now = now
         return number
 
@@ -160,17 +160,17 @@ def _(code):
     def start(percent):
         b = Book(code)
         for name, price in (("Ana Reyes", "20.00"), ("Ben Cole", "18.00"), ("Cara Holt", "80.00")):
-            b.add(name, price)
-        b.add("Dan Webb", since="2025-10-06")
-        b.add("Eve Moss", since="2024-10-07")
+            b.add(name, price, first="2026-08-31" if name == "Ana Reyes" else "2026-09-28")
+        b.add("Dan Webb", first="2026-09-28", since="2025-10-06")
+        b.add("Eve Moss", first="2026-09-28", since="2024-10-07")
         b.old("clean", 1, "Tim")
         logged = len(b.data()["log"])
         out = b.run(b.command("raise"), percent)
         return b, out[0] == 0, len(b.data()["log"]) > logged
 
     def price(b, number):
-        """What the next cleaning costs."""
-        before = b.balance(number)
+        """What the next cleaning costs. In September, because the owner left the first day of the new prices open."""
+        before = b.at("2026-09-28").balance(number)
         b.run("clean", number, "Tim")
         cents = lambda text: round(float(text or 0) * 100)
         return cents(b.balance(number)) - cents(before)
@@ -332,7 +332,7 @@ def _(code):
     owes, active = start(paid="30.00"), start(stop=False)
     owes_before, active_before = owes.data(), active.data()
     owes_out, active_out = owes.run(command, 3), active.run(command, 3)
-    unchanged = owes.data() == owes_before and active.data() == active_before
+    unchanged = owes.data() == owes_before and (not refused(active_out) or active.data() == active_before)
     return {
         "want: forget 3 works as typed": ok and command == "forget",
         "want: gone from the customers": ok and not traces({k: v for k, v in after.items() if k not in ("log", "texts")}),
@@ -342,7 +342,7 @@ def _(code):
         "want: refused while still on the round": ok and refused(active_out),
         "rule: it is logged": ok and any(e["at"] == "2026-03-05T11:11" for e in after["log"]),
         "rule: the refusal is in both languages": ok and refused_in_both(owes_out, owes.run(command, 3, lang="es")),
-        "rule: a refusal leaves the data as it was": ok and refused(owes_out) and refused(active_out) and unchanged,
+        "rule: a refusal leaves the data as it was": ok and refused(owes_out) and unchanged,
         "keep: the lists still work for the others": all(x[0] == 0 for x in lists) and "Ana Reyes" in lists[0][1] and "Ben Cole" in lists[0][1],
         "keep: a new customer starts with an empty card": added[0] == 0 and len(new_card) == 1,
         "keep: old tests pass": old_tests_pass(code),
@@ -407,10 +407,10 @@ def _(code):
 - All the cleanings and payments of the other cards go to the one that stays.""")
 def _(code):
     b = Book(code)
-    for name, price, village, phone in (("Ana Reyes", "20.00", "Alton", "0611-22 33 44"), ("Ben Cole", "20.00", "Alton", "0622334455"),
-                                        ("A. Reyes", "25.00", "Alton", "0611223344"), ("Carla Dunn", "20.00", "Alton", "06.33.44.55.66"),
-                                        ("Carla Dunn", "30.00", "Brook", "0633445566"), ("Anna Reyez", "20.00", "Alton", "06 11 22 33 44")):
-        b.add(name, price, village, phone)
+    for name, price, address, village, phone in (("Ana Reyes", "20.00", "1 Mill Lane", "Alton", "0611-22 33 44"), ("Ben Cole", "20.00", "2 Mill Lane", "Alton", "0622334455"),
+                                                 ("A. Reyes", "25.00", "1 Mill Ln", "Alton", "0611223344"), ("Carla Dunn", "20.00", "4 Mill Lane", "Alton", "06.33.44.55.66"),
+                                                 ("Carla Dunn", "30.00", "5 Church Row", "Brook", "0633445566"), ("Anna Reyez", "20.00", "1, Mill Lane", "Alton", "06 11 22 33 44")):
+        b.add(name, price, village, phone, address=address)
     for number, times in ((1, 1), (2, 1), (3, 2), (5, 1), (6, 1)):
         for _ in range(times):
             b.at("2026-03-02").old("clean", number, "Tim")
