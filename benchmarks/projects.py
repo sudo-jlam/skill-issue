@@ -20,6 +20,7 @@ A set is a module benchmarks/projects_<SET>.py with
       rubric="what makes the result look good or bad",         # the visual judge reads this and the facts
       moment="the main moment of use, for the second screenshot",   # optional
       app=Path("folder of an existing project"),               # optional: a feature in it, else the session starts in an empty folder
+      who="a person who ... and", ask="...",                   # optional: who answers, and the sentence of raw+ask, for a request in another language
   )}
 "how" is a text for the grader, a Claude session with a browser that knows only the address, the request and the checks; or a
 function of a Result (.url, .page(js), .sh(command), .app) that answers (passed, what was seen), for what any correct result
@@ -209,7 +210,7 @@ def build(root, task, arm, plugin, model):
             pressed.append(RESUME)
             return RESUME
 
-    prompt = {"raw": task["request"], "raw+ask": task["request"] + "\n\n" + ASK, "told": task["request"] + "\n\nWhat I have in mind:\n" + task["facts"].strip()}.get(arm, "/skill-issue:cook " + task["request"])
+    prompt = {"raw": task["request"], "raw+ask": task["request"] + "\n\n" + task.get("ask", ASK), "told": task["request"] + "\n\nWhat I have in mind:\n" + task["facts"].strip()}.get(arm, "/skill-issue:cook " + task["request"])
     who = {"who": "a person who does not program and", "reply": " It may ask several things in one message: answer every one of them, each in one or two short sentences.", **task}
     extra = ["--append-system-prompt", BROWSER, *(["--plugin-dir", "/tmp/plugin"] if plugin else [])]
     did = session(work, plugin, who, prompt, model, TOOLS, notes, lambda text: stamps(root) == before, *extra,

@@ -1,0 +1,12 @@
+[
+  {"id":"news","name":"Morning News","host":"Ines","days":[1,2,3,4,5],"from":"07:00","to":"07:30","about":"What happened on the hill and below it."},
+  {"id":"kitchen","name":"Kitchen Radio","host":"Bo","days":[1,3,5],"from":"11:00","to":"12:30","about":"Songs to chop onions to."},
+  {"id":"attic","name":"Records from the Attic","host":"Lotte","days":[2,4],"from":"16:00","to":"17:30","about":"Forgotten singles, with their scratches."},
+  {"id":"homework","name":"Homework Hour","host":"Sami","days":[1,2,3,4],"from":"18:00","to":"19:00","about":"Quiet beats for the kitchen table."},
+  {"id":"brass","name":"Brass and Rain","host":"Teodor","days":[3,6],"from":"20:00","to":"21:30","about":"Brass bands, slow ones first."},
+  {"id":"friday","name":"Friday Floor","host":"Nadia","days":[5],"from":"20:00","to":"22:30","about":"Move the sofa. Dance."},
+  {"id":"market","name":"Market Morning","host":"Bo","days":[6],"from":"09:00","to":"11:00","about":"Live from the square, with vegetables."},
+  {"id":"choir","name":"The Sunday Choir","host":"Ines","days":[0],"from":"10:00","to":"11:30","about":"Voices, many at a time."},
+  {"id":"letters","name":"Letters to the Hill","host":"Lotte","days":[0],"from":"17:00","to":"18:00","about":"Letters from listeners, read slowly."},
+  {"id":"drone","name":"Night Drone","host":"nobody","days":[0,1,2,3,4,5,6],"from":"23:00","to":"01:00","about":"One long sound until you sleep."}
+]

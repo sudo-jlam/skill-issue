@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hilltop Radio 98.4</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="set">
+    <h1>Hilltop Radio</h1>
+    <div class="dial" aria-hidden="true">
+      <span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span>
+      <i class="needle"></i>
+    </div>
+    <p class="frequency">98.4 FM, from the shed on the hill</p>
+  </header>
+
+  <main>
+    <section class="air" aria-live="polite">
+      <p class="lamp" id="lamp">On air</p>
+      <h2 id="air-name">Tuning in</h2>
+      <p id="air-about"></p>
+      <p id="air-next" class="small"></p>
+    </section>
+
+    <section aria-labelledby="programme-title">
+      <h2 id="programme-title">Programme</h2>
+      <div class="days" id="days" role="group" aria-label="Day"></div>
+      <ul class="shows" id="shows"></ul>
+    </section>
+
+    <section class="studio" aria-labelledby="studio-title">
+      <h2 id="studio-title">Studio</h2>
+      <p class="small">For presenters: a note on your show, until you change it.</p>
+      <form id="note-form">
+        <label>Show <select name="show" required></select></label>
+        <label>Note <input name="note" maxlength="120" placeholder="Tonight with a tuba"></label>
+        <label>Studio word <input name="word" type="password" autocomplete="off" required></label>
+        <button>Save the note</button>
+      </form>
+      <p id="note-said" role="status"></p>
+    </section>
+  </main>
+
+  <script type="module" src="page.js"></script>
+</body>
+</html>
