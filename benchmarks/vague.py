@@ -2,6 +2,7 @@
 """Series 2: vague requests on an existing app, with a simulated owner who answers questions.
 
 usage: benchmarks/vague.py OUT.jsonl [--runs 10] [--model claude-sonnet-5-6] [--jobs 6] [--tasks a,b] [--arms raw,skill-issue]
+       benchmarks/vague.py OUT.jsonl --arms skill-issue@old,skill-issue@new --plugin old=v0.9.1 --plugin new=/path/to/plugin
        benchmarks/vague.py OUT.jsonl --report
        benchmarks/vague.py --prove          (each grader fails the untouched app and passes the reference solution)
 
@@ -199,7 +200,7 @@ def one(name, arm, i, model, plugin):
         prompt, wrote = task["request"], None
         if arm == "raw+ask":
             prompt += "\n\n" + ASK
-        if arm in ("skill-issue", QUICK):
+        if arm.startswith("skill-issue"):
             block = lambda text: re.search(r"^(`{3,})[a-z]*\n(.*?)^\1", text, re.S | re.M)
             wrote = session(work, plugin, task, "/skill-issue:prompt " + ("-q " if arm == QUICK else "") + task["request"], model, ["Read", "Glob", "Grep", "Skill", "mcp__skill-issue__*"], notes,
                             lambda text: not block(text), "--plugin-dir", "/tmp/plugin")
@@ -260,7 +261,8 @@ def prove_collect():
 
 def report(path):
     runs = [json.loads(line) for line in path.read_text().splitlines()]
-    arms = [a for a in [*ARMS, QUICK] if any(r["arm"] == a for r in runs)]
+    ran = {r["arm"] for r in runs}
+    arms = [a for a in [*ARMS, QUICK] if a in ran] + sorted(ran - {*ARMS, QUICK})
     cell = defaultdict(list)
     for r in runs:
         cell[r["task"], r["arm"]].append(r)
@@ -302,6 +304,17 @@ def report(path):
         print(f"- {r['task']}, {r['arm']}, run {r['run']}: {r['error'][:120]}")
 
 
+def export(source, folder):
+    """The plugin as it is in a folder or at a git ref of this repo, without the parts that hold graders."""
+    if Path(source).is_dir():
+        shutil.copytree(source, folder, ignore=shutil.ignore_patterns(".git", "node_modules"))
+    else:
+        folder.mkdir()
+        subprocess.run(["tar", "-x", "-C", folder], input=subprocess.run(["git", "-C", REPO, "archive", source], capture_output=True, check=True).stdout, check=True)
+    for part in ("benchmarks", "evals"):
+        shutil.rmtree(folder / part, ignore_errors=True)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("out", type=Path, nargs="?")
@@ -313,6 +326,7 @@ def main():
     a.add_argument("--set", default="studio", choices=SETS)
     a.add_argument("--tasks")
     a.add_argument("--arms", default=",".join(ARMS))
+    a.add_argument("--plugin", action="append", default=[], metavar="LABEL=FOLDER_OR_REF", help="the version that the arm skill-issue@LABEL runs")
     a = a.parse_args()
     use(a.set)
     a.tasks = a.tasks or ",".join(TASKS)
@@ -322,16 +336,20 @@ def main():
     jobs = [j for j in ((t, arm, i, a.model) for t in a.tasks.split(",") for arm in a.arms.split(",") for i in range(a.runs)) if j not in done]
     random.Random(7).shuffle(jobs)
     lock = threading.Lock()
-    with tempfile.TemporaryDirectory(prefix="bench-plugin-") as plugin:
-        for part in (".claude-plugin", "hooks", "skills", "types", "CHANGELOG.md", "README.md", "LICENSE"):
-            src = REPO / part
-            (shutil.copytree if src.is_dir() else shutil.copy)(src, Path(plugin) / part)
+    versions = {"": REPO, **dict(p.split("=", 1) for p in a.plugin)}
+    with tempfile.TemporaryDirectory(prefix="bench-plugin-") as tmp:
+        plugins = {arm: Path(tmp) / arm for arm in a.arms.split(",")}
+        for arm, folder in plugins.items():
+            if arm.startswith("skill-issue"):
+                export(versions[arm.partition("@")[2]], folder)
+            else:
+                folder.mkdir()
 
         def go(job):
             if stop.is_set():
                 return
             try:
-                r = one(*job, plugin)
+                r = one(*job, plugins[job[1]])
             except Limit as e:
                 stop.set()
                 print("STOPPED, run the same command again later:", e, flush=True)
