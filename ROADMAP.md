@@ -7,7 +7,7 @@ What comes next, most important first. Items leave this file when they ship and 
 ## 1. Proof
 
 - [ ] Measure whether a chosen skill makes the result better, not only whether the right one is chosen.
-- [ ] Measure `/cook` against a plain request on whole projects, and whether its review finds real bugs.
+- [ ] Measure whether the review of `/cook` makes the finished project better, by building the same projects without it.
 
 ## 2. Beyond Claude
 
@@ -19,4 +19,4 @@ Why it matters: the README promises ChatGPT, Codex and Gemini.
 
 ## Later
 
-- [ ] Run the evals in CI on a schedule or before release, with a cost cap and a tolerance, since the judge is not deterministic and a case costs about $0.18.
+- [ ] Run the evals in CI on a schedule or before release, with a cost cap and a tolerance, since the judge is not deterministic and a case costs about $0.13.

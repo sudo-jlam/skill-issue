@@ -87,7 +87,7 @@ One run per case, `--ablation none`, Claude Code 2.1.358. "Before" is the first 
 | `/cook` up to the plan, now | 7 | 100% | 52.6 s | 0.182 |
 
 - One case fails in both, `unsaid-none`: the judge takes the closing tip about `/skill-issue:setup` for a skill the prompt names.
-- `/cook` takes twice as long to plan because it writes a longer plan, about 6,000 tokens against 3,600. The plan of a `/cook` case is judged, not what it builds: that is measured in [Whole projects](#whole-projects).
+- `/cook` takes twice as long to plan because it writes a longer plan, about 6,000 tokens against 3,600. The plan of a `/cook` case is judged, not what it builds: that is measured in [Whole projects](benchmark.md#whole-projects).
 - One run a case moves by a point or two from pass to pass, so the difference on `/prompt` proves nothing. The pass shows only that nothing got worse.
 
 ## Results, 2026-12-22
@@ -233,5 +233,5 @@ Two real `/cook` runs of the first chapter of a book club app with logins and de
 
 ## Are the tests any good?
 
-`claude plugin test .` runs 156 tests. To see what they would miss, 233 places in `hooks/` were broken one at a time: the tests noticed 71%, from 66% before the review of this release. The tests of `guard.ts` came after that count. Most of what is left is wording, animation and code that gives the same result either way.
+`claude plugin test .` runs 242 tests. To see what they would miss, when there were 156 of them, 233 places in `hooks/` were broken one at a time: the tests noticed 71%, from 66% before the review of this release. The tests of `guard.ts` came after that count. Most of what is left is wording, animation and code that gives the same result either way.
 

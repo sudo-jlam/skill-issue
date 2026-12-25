@@ -9,11 +9,11 @@
 
 | Button | What it does |
 |---|---|
-| Here | Puts the prompt in the input box, where Enter sends it, and takes the work of `/prompt` out of the conversation, so Claude starts with a light context. When the turn did other work too, the conversation stays as it is. Not shown when the prompt is for another project: use New session. |
+| Here | Puts the prompt in the input box, where Enter sends it, and takes the work of `/prompt` out of the conversation, so Claude starts with a light context. When the turn did other work too, the conversation stays as it is. Not shown when the prompt is for another project, runs in plan mode or needs a plugin just installed: use New session. |
 | Copy | Copies the prompt. First for ChatGPT, Codex, Gemini and claude.ai. |
 | Improve | A deeper round of questions, then a sharper prompt. |
 | New session | Opens Claude in the project's folder with the prompt already sent, at the effort and model it asks for. With the herdr terminal: a tab next to yours. |
-| Install | Shown when a better skill exists: runs the install command shown in the reply, then rewrites the prompt to use it. |
+| Install | Shown when a better skill exists: runs the install command shown in the reply, then rewrites the prompt to use it. When neither the shipped catalog nor a recent search lists the skill, it sends you to its page instead. |
 | Do it here | For another app's prompt: runs it in this session instead. |
 
 In a terminal, type the digit shown in front of a button while the box is empty, or click it. Install has no digit, so that nothing gets installed by a slip. Type anything else to go on without them; ask for a change ("make it shorter") and the new prompt gets its buttons too.
@@ -37,13 +37,13 @@ What it knows about each kind of work is in [skills/cook/craft/](../skills/cook/
 1. **Say it in one sentence.** `/cook a small habit tracker, just for me`.
 2. **Answer its questions.** They come in rounds of up to 4, each round built on your last answers: first the moment that matters and the look, then the content, the rules and their exceptions, last what would disappoint you. Every option is a real example, not a category. "You choose" is fine, and "just start" ends the questions.
 3. **Look at the map.** A few short lines (what you get, how it looks, what it assumed, what it needs from you, what is left out, how big it is), then the whole work as a tree. Say what you want changed, or "show the plan" for the details.
-4. **Press Start, say yes to the checks, then Enter.** It works on a branch, one step at a time, to the end. The line above the input box has one dot per step, and Map opens the whole project, in columns or as a tree. A notification and a short sound tell you when it needs you.
+4. **Press Start, say yes to the checks, then Enter.** It works on a new git branch, one step at a time with a commit for each, to the end. It may add packages inside the project; for anything outside it, it is told to ask. The line above the input box has one dot per step, and Map opens the whole project, in columns or as a tree. A notification and a short sound tell you when it asks something or is done. The run has a limit of turns, about 4 for each step: if it stops before the end, type `/cook`.
 5. **Try it.** You get the way to open it, three things to try and a screenshot. "Stop after each chapter" lets you try each part before the next one.
-6. **Closed it? Type `/cook`.** It shows where you were and the next small step. `/cook <name>` opens another unfinished project. A plan you never started is kept too, until five newer ones.
+6. **Closed it? Type `/cook`.** It shows where you were and the next small step. `/cook <name>` opens another unfinished project. A plan you never started is kept too, until five newer ones; when another project is unfinished, call it by its name.
 
 | Mark | Meaning |
 |---|---|
-| ✓ | Its check ran and passed. The plugin ran it, not Claude's word |
+| ✓ | On a step: its check ran and the plugin read the result, not Claude's word. On a chapter: every step is done, looked at or chosen |
 | ◆ | Looked at, or chosen by you: nothing to run |
 | ◉ | Next |
 | ! | Blocked, with the reason in the reply |
@@ -57,7 +57,7 @@ In auto mode Claude Code lets only Claude run commands. Claude then runs the app
 
 Start shows you the folder and every command the checks will run, and asks. When the plan changes afterwards, by you or by Claude, Continue shows what is new and asks again. What is done stays done. If you change a check in the plan file while Claude works, that step does not run and waits for your yes.
 
-A step that waits for something of yours, such as a key, is blocked, not finished: `/cook` finds it again and goes on with it. In a project with stops, from 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
+A step that waits for something of yours, such as a key, is blocked, not finished: `/cook` finds it again and goes on with it. From 4 chapters on, Continue opens a new session, since a long conversation is read again at every step. On Windows it copies the command instead, to paste in Git Bash.
 
 What it does not do: a check can still be too weak and pass, so try the result. New cases can be added to a test that already passed; changing, removing or skipping what is in it needs your yes. In a project built in one go you are asked once, at the end, with the reason for each change, so that nothing waits for you in the middle. That covers files whose name or folder says test or spec and the files that set up the tests, once they are committed in a git project. The rules "ask before you publish, pay or delete" are instructions to Claude, not a lock: keep real keys out of the project. An audit writes a report and changes nothing; the fixes are the next `/cook`.
 
@@ -88,10 +88,10 @@ Some plugins act in every session through hooks rather than in one prompt: conte
 
 ## It learns as you go
 
-One local file, `memory.md`, holds your level and what you said about how you like to work, one line each. Read it, edit it, delete any line. A line you write yourself is changed only when you ask.
+One local file, `~/.claude/plugins/data/skill-issue-skill-issue/memory.md`, holds your level and what you said about how you like to work, one line each. Read it, edit it, delete any line. A line you write yourself is changed only when you ask.
 
 - Said for good ("always", "never", "from now on"), it becomes a rule for every prompt.
-- Said about a kind of work ("shorter", "no TypeScript"), it is kept for that kind of work.
+- Said about a kind of work ("no TypeScript", "I test on my phone"), it is kept for that kind of work. "Shorter" changes this prompt only, unless you say it for good.
 - Do the opposite later, and the line is in doubt: the next prompt of that kind asks you once, and your answer stays.
 - It learns only from what you type. Silence teaches it nothing, and it is told that no line removes a test, a question or a confirmation; most such lines are refused at once.
 - One line tells you what was kept; say no and it is forgotten. A rule for every prompt, or forgetting a line of yours, needs your yes first.

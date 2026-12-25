@@ -10,21 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `/cook <a big thing>` (short for `/skill-issue:cook`): a game, a website, an app or a big feature from one sentence, built in one go. It asks what makes the project yours in rounds of up to 4 questions (the moment of use, what "modern" or "fun" means to you, the rules and their exceptions; the last round is always what would disappoint you and what it forgot to ask), decides the look in full, and shows the map of the whole work, still empty, with a Start button. Audits and migrations work too.
 - Before you see the result, a new Claude opens it at phone and desktop width, uses it and lists what a demanding customer would send back. That is repaired, then another new Claude looks again.
-- The plugin runs the check of each step itself, the one you approved with Start. A step is ticked only when its command passed; what was only looked at or chosen has its own mark, and a box ticked by Claude alone counts for nothing. At the end of a chapter every passed check runs again.
+- The plugin runs the check of each step itself, the one you approved with Start. A step is ticked only when its command passed; what was only looked at or chosen has its own mark, and a box ticked by Claude alone counts for nothing. Every passed check runs again at the end, and after each chapter when you chose to stop there.
 - Start goes to the end. "Stop after each chapter" gives you something to try and a Continue button each time.
-- `/cook` alone comes back to the unfinished project of the folder: its map, its last screenshot and the next small step. A plan you never started is found too.
+- `/cook` alone comes back to the unfinished project of the folder: its map, its last screenshot and the next small step. A plan you never started is kept too: `/cook <name>` opens it.
 - A line above the input box follows the work, one joined dot per step. Its Map button opens the whole project, in columns or as a tree.
 - Property tests for rules that must always hold, such as money that adds up: hundreds of made-up cases next to a few examples. `/prompt` asks for them too.
-- A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again at the end of the chapter. Nobody there means no. Built in one go, it writes down why, goes on, and asks you once at the end.
+- A test that already passed is not weakened without your yes (new cases are free): Claude's edit waits for it, and a change made another way is found when the checks run again. Nobody there means no. Built in one go, it writes down why, goes on, and asks you once at the end.
 - A notification and a short sound when a chapter is ready or `/cook` needs you.
 - `/cook` as a whole, compared with a plain request: BENCHMARK-TO-FILL
-- Start shows the folder and every command it will let run, and asks. A plan changed later shows what is new.
+- Start shows the folder and every check it will run, and asks. A plan changed later shows what is new. Claude's other commands follow the permission mode of your session.
 - `/prompt -q <request>` (or `--quick`) writes a short prompt with no questions. A rule only you know is not guessed: the prompt has the AI that runs it ask you before it edits. Not benchmarked yet.
 - `/prompt --full <request>` always asks its questions, even when the request looks complete. Either flag counts only as the first word, and wins over the Questions setting for that run.
 - What you want and do not say: `/prompt` and `/cook` add the 2 or 3 needs that come with the kind of project, each with a check. A desktop widget that does not drain the battery, a site that reads well on a phone, an account that sees only its own data. The reply says what was added, so you can refuse it.
 - One memory you can read and edit, `memory.md`: your rules, and how you like each kind of work. Do the opposite of a line and it asks once which one you want. No line removes a test, a question or a confirmation, and a rule for every prompt needs your yes. It replaces `learned.md`, whose level and rules move over by themselves.
 - `/cook` has a fresh Claude try to break the chapters where a hidden mistake would cost you (money, accounts, your data). It must show a command that fails. On copies with a planted fault their own tests miss, it finds 9 of 10, for about $0.14 and a minute each ([docs/evals.md](docs/evals.md#the-reviewer-of-cook)).
-- In a project with stops, from 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
+- From 4 chapters on, Continue opens a new session, since a long conversation is read again at every step.
 - `benchmarks/choice.py`: 320 labelled requests that measure which skill is chosen.
 - Prompts for a project use its own test, lint and build commands, and its rules files.
 - `/prompt` finds the tool behind the words: "until everything passes" gets `/goal`, "tell me when it is deployed" gets `/loop`, "every Monday" gets `/schedule`, and the reply says which words called for it. When the words only hint at it, the tool is offered in one line and the prompt stays a normal one. Not benchmarked yet.
@@ -53,10 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The loop files disagreed: a plan file is now always worked through with `/goal`, and `/loop` is for watching or repeating something.
 - A prompt that holds a code block of its own is no longer cut at that block.
-- The buttons stay when a background task ends, and a turn you stop no longer loses the plan of `/cook`.
-- "Make it shorter" changes this prompt only and is no longer kept as a rule. "Never push without asking" is kept, where it was refused.
+- The buttons stay when a background task ends.
 - New session says so when the terminal closes at once, tries the next one, and knows Ptyxis.
-- Something like a relative path is not sent to the search.
+- More of what looks like a path, an address or a key is kept out of the search.
 
 ## [0.9.1] - 2026-12-23
 
