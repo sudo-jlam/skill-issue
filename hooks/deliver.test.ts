@@ -173,9 +173,13 @@ test('Here leaves the conversation alone when the turn held other work or anothe
   }
   expect(w.filled.length).toBe(6)
   expect(w.loaded).toEqual([])
-  // Looking around is no work
+  // Looking around is no work, and neither is looking for a tool
   w.rows = OLD
-  await run($, w, { during: (() => $.tool.call({ tool: 'Bash', command: 'cd ~/app && git status --short; ls -la | head -20 2>/dev/null' } as any)) as any })
+  const around = async () => {
+    for (const command of ['cd ~/app && git status --short; ls -la | head -20 2>/dev/null', "command -v gh node npm; gh auth status 2>&1 | grep -E 'Logged in|not logged' ; node -v"]) await $.tool.call({ tool: 'Bash', command } as any)
+    for (const tool of ['searchTools', 'describeTool', 'Poll']) await $.tool.call({ tool, query: 'x' } as any)
+  }
+  await run($, w, { during: around as any })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   await tap(ui, w, 'here')
   await ui.unmount()

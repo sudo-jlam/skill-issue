@@ -23,7 +23,7 @@ const MAP = 'skill-issue-map'
 // These change no file of a project
 // What no keyword looks like: a path, an address, a host name, a key
 const PRIVATE = /[@~\\:]|(^|\s)\/|\/\S*[/.]|[^\s/]{5,}\/|\/[^\s/]{5,}|\d+(\.\d+){3}|[\w-]+(\.[\w-]+){2,}|\.(com|org|local|lan|internal|corp|home)\b|\S{25,}|(?=\S*\d)(?=\S*[a-z])\S{20,}/
-const QUIET = /^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch|AskUserQuestion|Skill|TodoWrite|Task(Create|Update|Get|List|Output)|mcp__skill-issue__\w+)$/
+const QUIET = /^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch|AskUserQuestion|Skill|TodoWrite|searchTools|describeTool|Poll|Task(Create|Update|Get|List|Output)|mcp__skill-issue__\w+)$/
 
 // Our Vercel function in backend/: it searches skills.sh and keeps skills that failed no audit.
 export const SEARCH_URL = 'https://skill-issue-search.vercel.app/api/search'

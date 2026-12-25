@@ -167,10 +167,10 @@ export function started(request: string) {
 }
 
 // Commands that only look around, each part of a line. Anything not known here is work
-const LOOKS = /^(cd|ls|cat|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort|uniq|tree|du|jq|cut|sed -n|find(?!.*\s-(delete|exec|ok|fprint))|git (status|log|diff|show|rev-parse|ls-files)|claude (plugin list|--version))\b/
+const LOOKS = /^(cd|ls|cat|head|tail|e?grep|rg|wc|pwd|file|stat|which|command -v|test|echo|printf|sort|uniq|tree|du|jq|cut|sed -n|find(?!.*\s-(delete|exec|ok|fprint))|git (status|log|diff|show|rev-parse|ls-files)|gh (auth status|(pr|repo|issue) (list|view))|claude plugin list|[\w.-]+ (-v|-V|--version)$)(?=\s|$)/
 const looks = (command: string) => {
-  const line = command.replace(/\d?>&\d|&?\d?>\s*\/dev\/null/g, ' ')
-  return !/[>`]|\$\(/.test(line) && line.split(/&&|\|\||[;|\n]/).every(part => !part.trim() || LOOKS.test(part.trim()))
+  const line = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, 'q').replace(/\d?>&\d|&?\d?>\s*\/dev\/null/g, ' ')
+  return !/`|\$\(/.test(command) && !line.includes('>') && line.split(/&&|\|\||[;|\n]/).every(part => !part.trim() || LOOKS.test(part.trim()))
 }
 // The turn did more than read: taking the run out would take that work with it
 export function worked(isQuiet: boolean, command?: string) {
