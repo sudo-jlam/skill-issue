@@ -268,7 +268,7 @@ async function clearRun($: EngineInterface) {
   // Compacted meanwhile: the rows are no longer the ones counted
   if (mark(rows[kept.count - 1]) !== kept.last) return
   const done = await $.session.load(kept.count > 0 ? { id, messages: rows.slice(0, kept.count) } : { messages: [] }).catch(() => ({ skip: 'refused' }))
-  if (!done.skip) $.ui.toast('The work of /prompt was taken out of this conversation')
+  return !done.skip
 }
 
 // Something half written stays in the box: a click must not replace it
@@ -282,7 +282,7 @@ async function here($: EngineInterface, r: Ready, press: Press) {
   if (await isWriting($)) return
   if (!(await savePlan($, r))) return
   // Between two chapters the person may have said what they want next
-  if (!r.cook?.isStarted) await clearRun($)
+  if (!r.cook?.isStarted && (await clearRun($))) $.ui.toast(r.cook ? 'The questions left this conversation: the plan holds your answers' : 'The work of /prompt was taken out of this conversation')
   // /effort and /model would save a new default for every later session: this turn alone gets them
   const { text } = r
   next = { text, effort: r.effort, model: r.model }
@@ -383,7 +383,7 @@ function cookButtons($: EngineInterface, r: Ready) {
 
 type Choice = { key: string; label: string; run: (press: Press) => Promise<unknown> }
 // Each button by its place in the row. A digit that starts a sentence is caught by isTyping
-let pressed = ''
+let busy = ''
 function digits($: EngineInterface, r: Ready, all: Choice[]) {
   return all.map((b, i) => ({
     ...b,
@@ -391,12 +391,12 @@ function digits($: EngineInterface, r: Ready, all: Choice[]) {
     run: async (press: Press) => {
       if (await isTyping($, i + 1)) return
       // A double click: the question of the first one is open, or it did its work and the button is gone
-      if (pressed === r.path) return
-      pressed = r.path
+      if (busy === r.path) return
+      busy = r.path
       try {
         if ((await read($, ready))?.path === r.path) await b.run(press)
       } finally {
-        pressed = ''
+        busy = ''
       }
     },
   }))
