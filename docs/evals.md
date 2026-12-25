@@ -233,5 +233,5 @@ Two real `/cook` runs of the first chapter of a book club app with logins and de
 
 ## Are the tests any good?
 
-`claude plugin test .` runs 242 tests. To see what they would miss, when there were 156 of them, 233 places in `hooks/` were broken one at a time: the tests noticed 71%, from 66% before the review of this release. The tests of `guard.ts` came after that count. Most of what is left is wording, animation and code that gives the same result either way.
+`claude plugin test .` runs 251 tests. To see what they would miss, when there were 156 of them, 233 places in `hooks/` were broken one at a time: the tests noticed 71%, from 66% before the review of this release. The tests of `guard.ts` came after that count. Most of what is left is wording, animation and code that gives the same result either way.
 
