@@ -63,6 +63,7 @@ Both were measured on vague requests nobody had tuned them for, against the same
 
 - In blind comparisons of screenshots, the result of `/cook` won 22 of 24 times.
 - For a website, `/cook` met no more wishes than the free sentence: it only looked better.
+- The tests of `/prompt` were repaired after the runs, for both sides alike. As first written they give 80% against 74%.
 - A small and clear request gains nothing: send it as it is.
 - The person answering the questions was played by an AI, and the results were judged by an AI in a real browser.
 - With a stronger model it costs more: a to-do app with Opus 5.6 took an hour and a half and $15.

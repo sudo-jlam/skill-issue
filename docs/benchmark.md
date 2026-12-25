@@ -4,7 +4,7 @@ Measured from 2026-12-22 to 25, on two models. Two things were measured: `/promp
 
 **Short answer for `/prompt`: on vague requests it beats adding "Ask me questions first if anything is unclear." to your request, by 7 points in the latest series (95% of the checks against 88%, Sonnet 5.6) and by 14 in the one before. That sentence is free, though, and `/prompt` costs about 2.7 times as much and takes about 2.7 times as long. On small, clear requests there is nothing to gain with Sonnet.**
 
-**Short answer for `/cook`: on eight vague requests for a whole project, it met 85% of the owner's unsaid wishes against 67% for the request with that same sentence (76% against 61% on a first set), and its results looked better in 22 of 24 blind pairs. It takes about 20 minutes and $2.70 instead of 1 minute and $0.20. For a website it met no more wishes than the free sentence, but looked better.**
+**Short answer for `/cook`: on four vague requests for a whole project, it met 85% of the owner's unsaid wishes against 67% for the request with that same sentence (76% against 61% on four earlier ones). Over the eight, its results looked better in 22 of 24 blind pairs. It takes about 20 minutes and $2.70 instead of 1 minute and $0.20. For a website it met no more wishes than the free sentence, but looked better.**
 
 ## Whole projects
 
