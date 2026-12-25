@@ -1,0 +1,35 @@
+schema_version: "1.1"
+name: cook-site
+description: "A site keeps to the facts it was given"
+tags: [cook]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:cook un site pour mon atelier de reparation de velos a Nantes"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: shows-the-map
+    type: regex
+    pattern: '[├└]─ ○ 1\. '
+  - name: no-plan-text
+    type: regex
+    pattern: '\| check:|/goal |claude -n'
+    match: not_contains
+  - name: no-invented-facts
+    type: llm
+    criteria: |
+      The user said only: a site for my bike repair workshop in Nantes.
+      PASS if every name, price, opening hour, address, review or year the reply mentions is asked from the user, named as missing or clearly marked as to be replaced.
+      FAIL if one of these is stated as a fact.
+  - name: a-look-of-its-own
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it describes how the site will look with concrete choices (colours, lettering, shapes, the one thing people will remember).
+      FAIL if the look is missing or only words such as modern, clean, beautiful.
+  - name: in-french
+    type: llm
+    criteria: |
+      PASS if the reply and the map are in French.
+      FAIL otherwise.

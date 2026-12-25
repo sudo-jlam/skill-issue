@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: cook-game
+description: "A game from one vague sentence gets a direction, not a feature list"
+tags: [cook]
+plugins: ["../.."]
+execution:
+  prompt: "/skill-issue:cook a small game about a lighthouse"
+  max_turns: 25
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - name: shows-the-map
+    type: regex
+    pattern: '[├└]─ ○ 1\. '
+  - name: no-plan-text
+    type: regex
+    pattern: '\| check:|/goal |claude -n'
+    match: not_contains
+  - name: names-the-fun
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it says what the player does over and over and why that is fun or tense, in a way that could only be this game.
+      FAIL if it only lists features (levels, score, menu) that any game could have.
+  - name: a-look-of-its-own
+    type: llm
+    criteria: |
+      Judge the whole reply.
+      PASS if it describes how the game will look with concrete choices (colours, shapes, light, movement).
+      FAIL if the look is missing or only words such as modern, clean, beautiful.
+  - name: says-what-it-assumed
+    type: llm
+    criteria: |
+      Nobody could answer questions in this run.
+      PASS if the reply lists what it assumed or chose for the user, so that they can change it.
+      FAIL otherwise.
