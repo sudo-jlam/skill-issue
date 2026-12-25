@@ -2,7 +2,7 @@
   "name": "skill-issue",
   "displayName": "Skill Issue",
   "version": "0.10.0",
-  "description": "Turns a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to how you work and to the best agent skills for the job. And cooks whole projects: /cook plans an app, a website or an audit as a map and builds it chapter by chapter. Make no mistakes.",
+  "description": "Turns a rough request into a clear, ready-to-paste prompt for Claude Code, the Claude API, claude.ai, ChatGPT, Codex or Gemini, fitted to how you work and to the best agent skills for the job. And cooks whole projects: /cook asks precise questions, plans a game, a website, an app or a big feature as a map and builds it in one go. Make no mistakes.",
   "author": {
     "name": "sudo-jlam"
   },
