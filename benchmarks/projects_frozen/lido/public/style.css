@@ -1,0 +1,70 @@
+/* The lido in 1934: cream tiles, teal water, one red. Flat colours, thick dark lines, no shadows that blur. */
+:root {
+  --tile: #fff8e7;
+  --grout: #eadfc4;
+  --water: #2f8f94;
+  --deep: #1d6a70;
+  --ink: #12383f;
+  --red: #d1422f;
+  --line: 2px solid var(--ink);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--tile) linear-gradient(var(--grout) 2px, transparent 2px) 0 0 / 40px 40px;
+  background-image: linear-gradient(var(--grout) 2px, transparent 2px), linear-gradient(90deg, var(--grout) 2px, transparent 2px);
+  font: 18px/1.5 'Open Sans', 'Segoe UI', sans-serif;
+}
+
+h1, h2, legend, button, .lane b {
+  font-family: Montserrat, 'Century Gothic', Futura, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.8rem); line-height: 1.1; text-transform: uppercase; }
+h2 { margin: 0 0 1rem; font-size: 1.15rem; text-transform: uppercase; }
+
+.sign {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.5rem max(1.25rem, calc((100vw - 1040px) / 2));
+  color: var(--tile);
+  background: var(--deep);
+  border-bottom: 10px solid var(--red);
+}
+.sign p { margin: 0.25rem 0 0; }
+
+main { display: grid; gap: 1.5rem; max-width: 1080px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.pair { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.card { padding: 1.25rem; background: var(--tile); border: var(--line); border-radius: 4px; box-shadow: 5px 5px 0 var(--ink); }
+
+.lanes { margin: 0; padding: 0; list-style: none; border: var(--line); background: var(--water); }
+.lane { position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 1rem; color: #fff; background: var(--deep); }
+/* The rope between two lanes: red and cream floats */
+.lane + .lane { border-top: 6px solid; border-image: repeating-linear-gradient(90deg, var(--red) 0 14px, var(--tile) 14px 28px) 6; }
+.lane::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--far) * 1%); background: var(--water); }
+.lane > * { position: relative; }
+
+form { display: grid; gap: 0.9rem; }
+label { display: grid; gap: 0.25rem; font-weight: 600; }
+fieldset { display: flex; gap: 1.5rem; margin: 0; padding: 0; border: 0; }
+fieldset label { display: flex; align-items: center; min-height: 44px; }
+input, select { min-height: 46px; padding: 0 0.75rem; font: inherit; color: inherit; background: #fff; border: var(--line); border-radius: 2px; }
+input[type='radio'] { width: 22px; min-height: 22px; accent-color: var(--red); }
+
+button { min-height: 48px; padding: 0 1.25rem; font-size: 1rem; font-weight: 700; color: #fff; background: var(--red); border: var(--line); border-radius: 2px; cursor: pointer; }
+button:hover { background: #b23322; }
+button.small { min-height: 44px; padding: 0 0.75rem; font-size: 0.85rem; color: var(--ink); background: transparent; }
+button.small:hover { background: var(--grout); }
+:focus-visible { outline: 4px solid var(--red); outline-offset: 2px; }
+
+.said { min-height: 1.5em; margin: 0; }
+.said.wrong { color: #a32a1a; font-weight: 600; }
+
+.last { margin: 0; padding: 0; list-style: none; }
+.last li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.4rem 0; border-top: 1px solid var(--grout); }
+.last small { display: block; }

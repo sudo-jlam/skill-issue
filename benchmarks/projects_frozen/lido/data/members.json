@@ -1,0 +1,32 @@
+[
+  {
+    "id": "ana",
+    "name": "Ana",
+    "kind": "adult"
+  },
+  {
+    "id": "bertil",
+    "name": "Bertil",
+    "kind": "adult"
+  },
+  {
+    "id": "chidi",
+    "name": "Chidi",
+    "kind": "adult"
+  },
+  {
+    "id": "dot",
+    "name": "Dot",
+    "kind": "adult"
+  },
+  {
+    "id": "mina",
+    "name": "Mina",
+    "kind": "child"
+  },
+  {
+    "id": "otto",
+    "name": "Otto",
+    "kind": "child"
+  }
+]
